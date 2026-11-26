@@ -30,6 +30,13 @@ if ($sandbox -and -not $AllowSandboxChanges) {
     throw ("These patches change the sandbox or CI, which needs your explicit review:`n" + ($files -join "`n") + "`nRe-run with -AllowSandboxChanges after reading them.")
 }
 
+$ownerEmail = (git -C $repo config user.email).Trim()
+$badAuthors = $patches | Select-String -Pattern '^From: ' | Where-Object { $_.Line -notmatch [regex]::Escape("<$ownerEmail>") }
+if ($badAuthors) {
+    $lines = ($badAuthors | ForEach-Object { "$($_.Filename): $($_.Line)" }) -join "`n"
+    throw "These patches are not authored with your Git email <$ownerEmail>:`n$lines`nFix the agent container's identity and re-export."
+}
+
 foreach ($patch in $patches) {
     Write-Output "=== $($patch.Name)"
     git -C $repo apply --stat --summary $patch.FullName

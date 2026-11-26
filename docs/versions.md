@@ -23,7 +23,11 @@
 | laravel/fortify | 1.44.0 | 24 Nov 2026 | **Exception:** GHSA-72pr | packagist |
 | inertiajs/inertia-laravel | 3.7.0 | 2 Nov 2026 | OK (24 days); 3.8.0 (23 Nov) is too new and fixes no advisory | packagist |
 | @inertiajs/vue3 | 3.11.0 | 2 Nov 2026 | OK (24 days) | npm |
-| vite | 8.3.8 | 11 Nov 2026 | OK (15 days); ≥ 8.3.7 fixes GHSA-p4f5 (Critical) | npm |
+| **vite-plus** and **@voidzero-dev/vite-plus-core** (the starter kit's build tool, Vite+) | **1.5.1** (both) | 9 Nov 2026 | OK (17 days). **The kit's 1.4.0 is vulnerable:** GHSA-p4f5 lists "npm vite-plus" affected `<=1.5.0`, patched `1.5.1`. 1.6.0 and later (11 Nov onwards) are too new. | npm registry, advisory GHSA-p4f5 |
+| vite (standalone) | not used | — | The kit uses Vite+ instead; the GHSA-p4f5 fix is covered by vite-plus 1.5.1 | — |
+| pestphp/pest | **5.3.5** | 31 Oct 2026 | OK (26 days). 5.3.6 and 5.3.7 (14–16 Nov) are too new. It requires php ^8.4 and phpunit ^13. | repo.packagist.org p2 |
+| pestphp/pest-plugin-laravel | **5.0.1** | 29 Jul 2026 | OK | repo.packagist.org p2 (`security-advisories: []`) |
+| pestphp/pest-plugin-mutate | the version Composer resolves for Pest 5.3.5 (`^5.0.2`), checked ≥ 14 days old | — | to record at install | pulled in by Pest's `require` |
 | vue | 3.5.46 | 20 Nov 2026 | **Exception:** GHSA-4vq7 | npm |
 | brick/math | 1.0.0 | 12 Sep 2026 | OK | packagist |
 | Laravel Vue starter kit | commit **`1959e1a26b1cabd02037c30210e14c5752d2b431`** ("Fix: Lowercase the email on profile update to match Fortify") | 10 Nov 2026 | OK (16 days). The head `c292d27` (25 Nov) is too new. | GitHub API, commits up to 12 Nov |

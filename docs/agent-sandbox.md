@@ -34,7 +34,7 @@ How the sandboxed agent works on this repository, and how its work comes back. D
    ```
 4. Start Claude Code inside the sandbox, then paste the handoff prompt:
    ```powershell
-   docker compose -f compose.agent.yml exec -it agent claude
+   docker compose -f compose.agent.yml exec -it agent claude --add-dir /spec --add-dir /out
    ```
 
 ## Each batch
