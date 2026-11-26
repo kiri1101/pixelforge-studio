@@ -1,0 +1,91 @@
+name: pixelforge-agent
+
+services:
+  agent:
+    build:
+      context: .devcontainer
+    image: pixelforge-agent:local
+    user: agent
+    working_dir: /workspace
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      APP_ENV: local
+      APP_TIMEZONE: UTC
+      PIXELFORGE_FAKE: "true"
+      PIXELFORGE_ACTIVE_LABEL: dev
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: pixelforge
+      DB_USERNAME: pf_owner
+      DB_PASSWORD: agent-local-only
+      REDIS_HOST: valkey
+      REDIS_PORT: "6379"
+      GIT_AUTHOR_NAME: ${AGENT_GIT_NAME:?set AGENT_GIT_NAME to the owner's name}
+      GIT_AUTHOR_EMAIL: ${AGENT_GIT_EMAIL:?set AGENT_GIT_EMAIL to the owner's GitHub email}
+      GIT_COMMITTER_NAME: ${AGENT_GIT_NAME}
+      GIT_COMMITTER_EMAIL: ${AGENT_GIT_EMAIL}
+    volumes:
+      - pf-agent-work:/workspace
+      - pf-agent-git:/git
+      - pf-agent-claude:/home/agent/.claude
+      - type: bind
+        source: D:/Freelance/pixelforge/docs
+        target: /spec
+        read_only: true
+      - type: bind
+        source: D:/pixelforge-work/out
+        target: /out
+    networks:
+      - internal
+      - egress
+    depends_on:
+      - postgres
+      - valkey
+    stdin_open: true
+    tty: true
+
+  postgres:
+    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    environment:
+      POSTGRES_USER: pf_owner
+      POSTGRES_PASSWORD: agent-local-only
+      POSTGRES_DB: pixelforge
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - pf-agent-pg:/var/lib/postgresql
+    networks:
+      - internal
+
+  valkey:
+    image: valkey/valkey:8.1.12@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7
+    command:
+      - valkey-server
+      - --maxmemory
+      - 25mb
+      - --maxmemory-policy
+      - noeviction
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    networks:
+      - internal
+
+networks:
+  internal:
+    internal: true
+  egress: {}
+
+volumes:
+  pf-agent-work:
+    name: pf-agent-work
+  pf-agent-git:
+    name: pf-agent-git
+  pf-agent-claude:
+    name: pf-agent-claude
+  pf-agent-pg:
+    name: pf-agent-pg

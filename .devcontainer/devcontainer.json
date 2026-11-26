@@ -1,0 +1,9 @@
+{
+  "name": "pixelforge-agent",
+  "dockerComposeFile": ["../compose.agent.yml"],
+  "service": "agent",
+  "workspaceFolder": "/workspace",
+  "remoteUser": "agent",
+  "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+  "waitFor": "postStartCommand"
+}
