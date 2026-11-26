@@ -24,6 +24,12 @@ ALLOWED_DOMAINS=(
 LOCAL_SERVICES=(postgres valkey)
 DOCKER_DNS=127.0.0.11
 
+DOCKER_DNS_RULES=$(iptables-save -t nat | grep "127\.0\.0\.11" || true)
+if [ -z "$DOCKER_DNS_RULES" ]; then
+  echo "ERROR: no Docker DNS NAT rules found; recreate the container and run this script once" >&2
+  exit 1
+fi
+
 iptables -F
 iptables -X
 iptables -t nat -F
@@ -31,6 +37,10 @@ iptables -t nat -X
 iptables -t mangle -F
 iptables -t mangle -X
 ipset destroy allowed-domains 2>/dev/null || true
+
+iptables -t nat -N DOCKER_OUTPUT 2>/dev/null || true
+iptables -t nat -N DOCKER_POSTROUTING 2>/dev/null || true
+echo "$DOCKER_DNS_RULES" | xargs -L 1 iptables -t nat
 
 iptables -A INPUT -i lo -j ACCEPT
 iptables -A OUTPUT -o lo -j ACCEPT
