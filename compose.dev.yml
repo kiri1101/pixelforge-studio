@@ -1,0 +1,111 @@
+name: pixelforge
+
+x-app-env: &app-env
+    APP_ENV: local
+    APP_KEY: ${APP_KEY:-base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+    APP_TIMEZONE: UTC
+    APP_URL: http://localhost:8080
+    PORT: '8080'
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: '5432'
+    DB_DATABASE: pixelforge
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    SESSION_DRIVER: database
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: valkey
+    REDIS_PORT: '6379'
+    PIXELFORGE_FAKE: ${PIXELFORGE_FAKE:-true}
+    PIXELFORGE_ACTIVE_LABEL: ${PIXELFORGE_ACTIVE_LABEL:-dev}
+    PIXELFORGE_DEV_KEY: ${PIXELFORGE_DEV_KEY:-}
+    PIXELFORGE_DEV_SECRET: ${PIXELFORGE_DEV_SECRET:-}
+
+services:
+    postgres:
+        image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: pf-local-only
+            POSTGRES_DB: pixelforge
+            TZ: UTC
+            PGTZ: UTC
+        volumes:
+            - pf-pg:/var/lib/postgresql
+            - ./docker/postgres/init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U postgres -d pixelforge']
+            interval: 3s
+            timeout: 3s
+            retries: 20
+
+    valkey:
+        image: valkey/valkey:8.1.12@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7
+        command:
+            - valkey-server
+            - --maxmemory
+            - 25mb
+            - --maxmemory-policy
+            - noeviction
+            - --save
+            - ''
+            - --appendonly
+            - 'no'
+        healthcheck:
+            test: ['CMD', 'valkey-cli', 'ping']
+            interval: 3s
+            timeout: 3s
+            retries: 20
+
+    migrate:
+        build:
+            context: .
+            target: dev
+        image: pixelforge-dev:local
+        entrypoint: ['php', 'artisan', 'migrate', '--force']
+        environment:
+            <<: *app-env
+            DB_USERNAME: pf_owner
+            DB_PASSWORD: pf-local-only
+        depends_on:
+            postgres:
+                condition: service_healthy
+            valkey:
+                condition: service_healthy
+        restart: 'no'
+
+    app:
+        build:
+            context: .
+            target: dev
+        image: pixelforge-dev:local
+        environment:
+            <<: *app-env
+            DB_USERNAME: pf_app
+            DB_PASSWORD: pf-local-only
+        ports:
+            - '127.0.0.1:8080:8080'
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+            valkey:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8080/up']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+    tunnel:
+        image: cloudflare/cloudflared:2026.11.0
+        profiles:
+            - tunnel
+        command: ['tunnel', '--no-autoupdate', 'run']
+        environment:
+            TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN}
+        depends_on:
+            - app
+
+volumes:
+    pf-pg:
