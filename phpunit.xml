@@ -27,6 +27,7 @@
         <server name="CACHE_STORE" value="array" force="true"/>
         <server name="DB_CONNECTION" value="pgsql" force="true"/>
         <server name="DB_DATABASE" value="pixelforge_test" force="true"/>
+        <server name="DB_USERNAME" value="pf_owner" force="true"/>
         <server name="DB_URL" value="" force="true"/>
         <server name="MAIL_MAILER" value="array" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync" force="true"/>

@@ -40,3 +40,12 @@ test('tunnel server block refuses non webhook paths', function () {
         ->and($root->header('X-Pool'))->toBe('')
         ->and($webhook->header('X-Pool'))->toBe('webhook');
 });
+
+test('webhook path through index.php path info is not served by the web pool', function () {
+    $response = Http::timeout(5)
+        ->withBody('{}', 'application/json')
+        ->post(appBaseUrl().'/index.php/webhooks/pixelforge/prod');
+
+    expect($response->status())->toBe(404)
+        ->and($response->header('X-Pool'))->toBe('');
+});
