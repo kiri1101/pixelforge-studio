@@ -59,6 +59,16 @@ for domain in "${ALLOWED_DOMAINS[@]}"; do
   done
 done
 
+GITHUB_META=$(curl -fsS --connect-timeout 10 https://api.github.com/meta)
+GITHUB_RANGES=$(printf '%s' "$GITHUB_META" | php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach (["web", "api", "git"] as $k) { foreach ($d[$k] ?? [] as $c) { if (strpos($c, ":") === false) { echo $c, PHP_EOL; } } }' | sort -u)
+if [ -z "$GITHUB_RANGES" ]; then
+  echo "ERROR: could not read GitHub's published IP ranges" >&2
+  exit 1
+fi
+for cidr in $GITHUB_RANGES; do
+  ipset add -exist allowed-domains "$cidr"
+done
+
 for service in "${LOCAL_SERVICES[@]}"; do
   ip=$(getent hosts "$service" | awk '{print $1}' | head -n1)
   if [ -z "$ip" ]; then
@@ -90,10 +100,19 @@ must_succeed() {
   fi
 }
 
+must_connect() {
+  if ! curl --connect-timeout 10 -sS -o /dev/null "$1" 2>/dev/null; then
+    echo "ERROR: cannot connect to $1" >&2
+    exit 1
+  fi
+}
+
 must_fail https://pixelforge.promptedit.dev
 must_fail https://example.com
 must_fail http://host.docker.internal
 must_succeed https://repo.packagist.org/packages.json
 must_succeed https://registry.npmjs.org/
+must_connect https://github.com
+must_connect https://codeload.github.com
 
 echo "firewall ok"
