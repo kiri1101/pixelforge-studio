@@ -13,15 +13,15 @@ down:
 	$(COMPOSE) down
 
 test:
-	$(COMPOSE) exec -T app vendor/bin/pest $(PEST_FILTER)
+	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app $(PEST_FILTER)
 
 test-infra:
-	$(COMPOSE) run -d --name pixelforge-infra --entrypoint supervisord app -n -c /etc/supervisord.conf
+	$(COMPOSE) run -d --build --name pixelforge-infra --entrypoint supervisord app -n -c /etc/supervisord.conf
 	sleep 5
 	docker exec pixelforge-infra vendor/bin/pest --group=infra $(PEST_FILTER); status=$$?; docker rm -f pixelforge-infra >/dev/null; exit $$status
 
 mutate:
-	$(COMPOSE) exec -T app vendor/bin/pest --mutate --covered-only --parallel $(PEST_CLASS)
+	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app --mutate --covered-only --parallel $(PEST_CLASS)
 
 patches:
 	scripts/agent/export-patches.sh
