@@ -44,9 +44,14 @@ CREATE TRIGGER refuse_money_charge BEFORE INSERT ON audit_events FOR EACH ROW EX
 SQL);
     expect(DB::transactionLevel())->toBe(0);
 
-    expect(fn () => app(TransitionService::class)->apply($row->id, new TransitionRequest(Status::Succeeded, Transition::T4, ($this->succeeded)($this->rates))))
-        ->toThrow(QueryException::class, 'money.charge refused by test trigger');
+    $thrown = null;
+    try {
+        app(TransitionService::class)->apply($row->id, new TransitionRequest(Status::Succeeded, Transition::T4, ($this->succeeded)($this->rates)));
+    } catch (Throwable $e) {
+        $thrown = $e;
+    }
 
+    expect(DB::transactionLevel())->toBe(0);
     $stored = DB::table('generations')->where('id', $row->id)->first();
     expect($stored->status)->toBe('submitting');
     expect($stored->charge_usd)->toBeNull();
@@ -54,7 +59,9 @@ SQL);
     expect($stored->pixelforge_id)->toBeNull();
     expect($stored->rates)->toBeNull();
     expect(DB::table('audit_events')->count())->toBe(0);
-    expect(DB::transactionLevel())->toBe(0);
+
+    expect($thrown)->toBeInstanceOf(QueryException::class);
+    expect($thrown->getMessage())->toContain('money.charge refused by test trigger');
 });
 
 test('without_the_trigger_the_same_request_commits', function () {
@@ -67,7 +74,7 @@ test('without_the_trigger_the_same_request_commits', function () {
     expect(DB::table('audit_events')->orderBy('id')->pluck('type')->all())->toBe(['generation.transition', 'money.charge']);
 });
 
-test('a_float_rate_without_an_outer_transaction_writes_nothing', function () {
+test('a_float_rate_in_the_object_is_rejected_before_any_write', function () {
     $row = Generation::factory()->create(['status' => Status::Submitting]);
     $rates = array_merge($this->rates, ['output_tokens' => 40.0]);
 
@@ -81,7 +88,7 @@ test('a_float_rate_without_an_outer_transaction_writes_nothing', function () {
     expect(DB::table('audit_events')->count())->toBe(0);
 });
 
-test('a_float_rate_already_stored_fails_the_charge_and_rolls_back', function () {
+test('a_float_rate_already_stored_is_rejected_before_any_write', function () {
     $row = Generation::factory()->create(['status' => Status::Processing]);
     DB::table('generations')->where('id', $row->id)->update(['rates' => '{"input_text_tokens": 5.00, "input_image_tokens": "10.00", "output_tokens": "40.00", "reasoning_tokens": "12.50"}']);
     $object = ($this->succeeded)($this->rates);
