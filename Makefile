@@ -13,7 +13,7 @@ down:
 	$(COMPOSE) down
 
 test:
-	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app $(PEST_FILTER)
+	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app --exclude-group=infra $(PEST_FILTER)
 
 test-infra:
 	$(COMPOSE) run -d --build --name pixelforge-infra --entrypoint supervisord app -n -c /etc/supervisord.conf
@@ -33,7 +33,7 @@ check-logs:
 	docker rm -f pixelforge-logs >/dev/null; exit $$status
 
 mutate:
-	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app --mutate --covered-only --parallel $(PEST_CLASS)
+	$(COMPOSE) run --rm --build --entrypoint vendor/bin/pest app --mutate --covered-only --parallel --exclude-group=infra $(PEST_CLASS)
 
 patches:
 	scripts/agent/export-patches.sh
