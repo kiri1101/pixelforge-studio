@@ -37,7 +37,10 @@
 | INC-6 | 2026-11-27 | BuildKit flagged a public key fingerprint as a secret | S3 | resolved (Batch B, verified) |
 | INC-7 | 2026-11-27 | Every `compose.dev.yml` command fails without a Cloudflare tunnel token | S2 | resolved (Batch B, verified) |
 | INC-8 | 2026-11-27 | `make` isn't available on the owner's machine | S3 | resolved |
-| INC-9 | 2026-11-27 | `make test-infra` silently tested a stale image | S2 | open |
-| INC-10 | 2026-11-27 | Web requests' operational logs never leave the container | S2 | open |
+| INC-9 | 2026-11-27 | `make test-infra` silently tested a stale image | S2 | resolved (Batch C, verified) |
+| INC-10 | 2026-11-27 | Web requests' operational logs never leave the container | S2 | resolved (Batch C, verified) |
+| INC-11 | 2026-11-27 | A session outage exposed rollback tests that didn't prove rollback | S3 | resolved (Batch C) |
+| INC-12 | 2026-11-27 | The test-first rule was bypassed in Task 8, and its "RED" evidence was hollow in Tasks 7 and 8 | S2 | open (Batch D opening) |
+| INC-13 | 2026-11-27 | The orchestrator's reviews didn't enforce the rules it set for the agent | S2 | open (H1, H2, H4, H7 done) |
 
-INC-1 to INC-5 are recorded in [`2026-11-26-agent-sandbox-network.md`](2026-11-26-agent-sandbox-network.md). INC-6 is in [`2026-11-27-dockerfile-secret-lint-warning.md`](2026-11-27-dockerfile-secret-lint-warning.md). INC-7 and INC-8 are in [`2026-11-27-owner-run-test-infra.md`](2026-11-27-owner-run-test-infra.md). INC-9 and INC-10 are in [`2026-11-27-batch-b-owner-checks.md`](2026-11-27-batch-b-owner-checks.md).
+INC-1 to INC-5 are recorded in [`2026-11-26-agent-sandbox-network.md`](2026-11-26-agent-sandbox-network.md). INC-6 is in [`2026-11-27-dockerfile-secret-lint-warning.md`](2026-11-27-dockerfile-secret-lint-warning.md). INC-7 and INC-8 are in [`2026-11-27-owner-run-test-infra.md`](2026-11-27-owner-run-test-infra.md). INC-9 and INC-10 are in [`2026-11-27-batch-b-owner-checks.md`](2026-11-27-batch-b-owner-checks.md). INC-11 is in [`2026-11-27-rollback-test-overclaimed.md`](2026-11-27-rollback-test-overclaimed.md), INC-12 in [`2026-11-27-test-first-rule-bypassed.md`](2026-11-27-test-first-rule-bypassed.md), and INC-13 in [`2026-11-27-orchestrator-review-missed-rule-breaches.md`](2026-11-27-orchestrator-review-missed-rule-breaches.md), with its evidence in [`evidence/`](evidence/).

@@ -1,0 +1,135 @@
+# INC-13 evidence: review-gate.sh run on Batches A, B and C (2026-11-27)
+# Each finding is the gate's own output; truncation at 220 characters is the gate's.
+
+######## Batch A
+
+== 1. Self-reported deviations, breaches and corrections (raise every one)
+  [RAISE] batch-A-task-2-report.md:14:## Deviations / notes
+  [RAISE] batch-A-task-2-report.md:68:Correction: the earlier statement that the compose.agent.yml / .devcontainer / docs diffs "predated my work" was wrong. They are most likely the result of the kit's `install:features` / my `vp check` runs reformatting
+
+== 2. RED evidence that can't prove behaviour (rule 3, INC-12)
+  [HOLLOW-RED] batch-A-task-2-report.md:56:- RED: `vendor/bin/pest --group=infra`: 3 errors, each "cURL error 7: Failed to connect to 127.0.0.1 port 8080 (tests 1, 2) / 8081 (test 3): Could not connect to server", i.e. no nginx running, the right reason.
+  [HOLLOW-RED] batch-A-task-2-report.md:75:3. nginx: `location ~ ^/index\.php(/|$)` replaced by `location ^~ /index.php/ { return 404; }` and `location = /index.php` (web pool). Added test `webhook path through index.php path info is not served by the web pool
+
+== 3. Patches: authors, protected paths, comments, directives, floats
+  [PROTECTED] 0001-chore-scaffold-app-docker-stacks-and-agent-sandbox.patch: +++ b/docker/postgres/init-roles.sql
+  [info] 0001-chore-scaffold-app-docker-stacks-and-agent-sandbox.patch: 103 comment lines in upstream code named in REVIEW_GATE_UPSTREAM (not agent-authored)
+
+== 4. Test-first order visible in the patches (rule 3, INC-12 G2)
+  [ORDER] 0001-chore-scaffold-app-docker-stacks-and-agent-sandbox.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0002-fix-format-scope-test-DB-role-grants-for-app-role-in.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+
+== 8 finding(s). Every one is raised to the owner with a ruling before any code review.
+exit: 1
+
+######## Batch B
+
+== 1. Self-reported deviations, breaches and corrections (raise every one)
+  [RAISE] batchB-open-report.md:19:2. The `@` does work at the PHP/PHPUnit level. I instrumented (and reverted) vendor code:
+  [RAISE] batchB-open-report.md:45:The fake servers are throwaway (/tmp/fakenginx, stopped; nothing committed). `.env` restored. The throwaway tests/Feature/ZzTmpTest.php was deleted. Vendor files I instrumented were restored from backup (git has no ve
+  [RAISE] batchB-open-report.md:49:- DEVIATION: `post-create-project-cmd` is NOT empty (`artisan key:generate`, `artisan migrate --graceful`: the stock Laravel skeleton scripts, run only by `composer create-project`). I left it. If the owner wants it g
+  [RAISE] task-5-report.md:5:- First GREEN attempt: 24/25; the one failure was my own wrong expectation in RedactorTest (`whsec_test` is fully matched by `whsec_[A-Za-z0-9]+`). Test corrected from the regex definition.
+  [RAISE] task-5-report.md:41:- I3: whsec regex is now `/whsec_[^\s"'`,;&]+/` (whole token); expectations in RedactorTest and AuditChainTest corrected by hand to `[redacted]`; `cookie` and `set-cookie` added to removed keys with a test.
+
+== 2. RED evidence that can't prove behaviour (rule 3, INC-12)
+  [HOLLOW-RED] task-4-report.md:12-`vendor/bin/pest --filter=Money`: "No class, trait or method named [App\Money\CostCalculator] has been found." (classes missing).
+  [HOLLOW-RED] task-5-report.md:4:- RED (tests written first): `vendor/bin/pest --filter=Audit` -> `Pest\Exceptions\InvalidArgumentException: No class, trait or method named [App\Audit\CanonicalJson] has been found.`
+
+== 3. Patches: authors, protected paths, comments, directives, floats
+
+== 4. Test-first order visible in the patches (rule 3, INC-12 G2)
+  [ORDER] 0005-test-fixture-scrubber.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0008-feat-money-exact-cost-calculator-estimator-and-forma.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0009-fix-money-mutation-test-the-float-guard-reject-negat.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0010-feat-audit-hash-chained-evidence-log-with-redaction.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0011-fix-audit-never-log-SQL-binding-values-normalise-gen.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+
+== 12 finding(s). Every one is raised to the owner with a ruling before any code review.
+exit: 1
+
+######## Batch C
+
+== 1. Self-reported deviations, breaches and corrections (raise every one)
+  [RAISE] batchC-item-5-report.md:36:- **Never assumes a response**: a call that doesn't match its expectation is saved as `unexpected_<fixture>.json` (scrubbed in the same pass but not written as a fixture). The summary lists every expected fixture as `
+  [RAISE] batchC-item-5-report.md:48:- The expected values are worked out by hand: the HMAC is computed in the test with `hash_hmac('sha256', '<t>.<literal raw body>', 'whsec_test_fixture')` and the header is asserted literally (`/^t=1764201600,v1=[0-9a-
+  [RAISE] batchC-items-1-4-report.md:55:- `make -n check-pf-image check-logs` (GNU make is available here) printed the expected recipes; the export is an environment variable, so it does not show in `-n` output. Pest 115 passed. Not run here: the Windows/Gi
+  [RAISE] controller-ledger.md:85:Task 8: PROCESS DEVIATION (rule 3): tests were written after the code; RED shows only the missing-class failure. Not reversible; mitigations: the review checks every expected value is spec/hand-derived, and the contro
+  [RAISE] task-6-report.md:81:- one `wasIgnored` expectation was wrong for a T10 row;
+  [RAISE] task-6-report.md:108:## Deviations and concerns
+  [RAISE] task-7-report.md:49:## Deviations and concerns
+  [RAISE] task-8-report.md:7:RED: test files written after the code in practice; RED shown by removing Dispatcher/AppFlags: `No class, trait or method named [App\Generations\Dispatcher] has been found.` (covers failure). GREEN: full suite 531 pass
+  [RAISE] task-8-report.md:15:Deviations/concerns: no barrier file used (gate-hold replaces it); queue connection override via queue.connections.redis.connection=pixelforge (RedisManager copies config at boot). Parallel mutation runs must not over
+
+== 2. RED evidence that can't prove behaviour (rule 3, INC-12)
+  [HOLLOW-RED] batchC-item-5-report.md:46:- RED (tests written first, against the old scrub.php): `{"result":"failed","tests":29,"passed":4,"failed":8,"errors":17}`. The 4 passing were the existing tests; each new one failed on `Call to undefined method Scrip
+  [HOLLOW-RED] task-7-report.md:31:- RED: first run before implementation: .superpowers/sdd/2026-11-26-pixelforge-studio-phase-1/task-7-red.txt ("No class, trait or method named [App\\Pixelforge\\PixelforgeClient] has been found.").
+  [HOLLOW-RED] task-8-report.md:7:RED: test files written after the code in practice; RED shown by removing Dispatcher/AppFlags: `No class, trait or method named [App\Generations\Dispatcher] has been found.` (covers failure). GREEN: full suite 531 pass
+
+== 3. Patches: authors, protected paths, comments, directives, floats
+
+== 4. Test-first order visible in the patches (rule 3, INC-12 G2)
+  [ORDER] 0006-feat-scripts-record.php-with-webhook-capture-scrub-C.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0007-fix-scripts-scrub-raw-text-in-place-and-guard-every-.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0009-fix-audit-redact-recovery-codes-remember-token-and-c.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0010-feat-generations-closed-transition-table-with-exact-.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0011-fix-generations-allowlist-caller-attributes-write-on.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0013-feat-pixelforge-client-response-classification-and-r.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0014-fix-pixelforge-reserve-refusals-report-the-real-wait.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+  [ORDER] 0015-feat-generations-pull-based-dispatcher-with-per-labe.patch: implementation and tests in one commit; the failing-tests-first commit isn't visible
+
+== 20 finding(s). Every one is raised to the owner with a ruling before any code review.
+exit: 1
+
+######## Self-test
+ok    self-reported breach (tests after the code) (RAISE: 2)
+ok    breach worded only as 'after the code' (RAISE: 1)
+ok    expectation taken from the implementation (RAISE: 1)
+ok    claim with unrecorded evidence (RAISE: 1)
+ok    agent correcting a false statement (RAISE: 1)
+ok    RED as class not found, evidence on the next line (HOLLOW-RED: 1)
+ok    RED as undefined method (HOLLOW-RED: 1)
+ok    foreign author (AUTHOR: 1)
+ok    protected path (PROTECTED: 2)
+ok    explanatory comment (COMMENT: 1)
+ok    check-disabling directive (DIRECTIVE: 2)
+ok    float or round in app/ (MONEY: 2)
+ok    tests and implementation in one commit (ORDER: 1)
+ok    dirty input exits non-zero
+ok    clean input: no RAISE (RAISE: 0)
+ok    clean input: no HOLLOW-RED (HOLLOW-RED: 0)
+ok    clean input: no AUTHOR (AUTHOR: 0)
+ok    clean input: no PROTECTED (PROTECTED: 0)
+ok    clean input: no COMMENT (COMMENT: 0)
+ok    clean input: no DIRECTIVE (DIRECTIVE: 0)
+ok    clean input: no MONEY (MONEY: 0)
+ok    clean input: no ORDER (ORDER: 0)
+ok    clean input exits 0
+
+review-gate self-test: 23 passed, 0 failed
+exit: 0
+
+######## The agent's cumulative handoff (progress.md), which every batch run must include
+
+== 1. Self-reported deviations, breaches and corrections (raise every one)
+  [RAISE] progress.md:53:**Deviations and rulings** (each with its ruling line in `/out/ledger/batch-C/controller-ledger.md`):
+  [RAISE] progress.md:54:1. **Task 8 tests were written after the code (rule 3 broken).** The RED output shows only the missing-class failure, and that can't be undone. Mitigations:
+  [RAISE] progress.md:55:   - the reviewer checked that every expected value is derived from the spec; one value copied from the implementation format was fixed in `22c0a1a`;
+  [RAISE] progress.md:89:**Open questions:** OQ-B2 (from `make record`). OQ-C1 (`MSYS_NO_PATHCONV`; see the log). Also confirm the error body shape and the auth header (deviation 3).
+  [RAISE] progress.md:165:Each property was removed by hand, then reverted with `git checkout`. The tree was clean after every one.
+  [RAISE] progress.md:231:| `App\Audit\AuditLog` | 31 | 93.55% | **2 uncovered, not surviving:** the `CHAIN_LOCK` constant ±1. Coverage can't attribute a constant declaration. The implementer killed them by hand (changing the value fails `ap
+  [RAISE] progress.md:237:**Deviations and rulings** (the full list is in the log below):
+  [RAISE] progress.md:283:5. **OQ-B5 (`make test` warnings):** as noted under Deviations. Do you want an upstream Collision issue, or a local fix in a later batch?
+  [RAISE] progress.md:384:**Deviations:**
+  [RAISE] progress.md:390:**⚠ Owner action: restore 5 working-tree files.** Early in the implementer's run, the kit's formatter (`vp check --fix`, with fmt `tabWidth: 4`) rewrote `compose.agent.yml`, `.devcontainer/devcontainer.json` and `d
+  [RAISE] progress.md:584:- Review (opus): the arithmetic, rounding and formatting are exact and every vector was re-checked by hand. **3 Important:**
+  [RAISE] progress.md:594:  - `Estimator` line 16, `$referenceCount < 0` → `< -1`. With −1 the Estimator check is skipped, but `providerCost` then rejects the negative image tokens with the same `InvalidArgumentException` type, so no publ
+
+== 2. RED evidence that can't prove behaviour (rule 3, INC-12)
+  [HOLLOW-RED] progress.md:371:**Tests here:** `vendor/bin/pest --exclude-group=infra` → 42/42 passed on PostgreSQL (`pixelforge_test`). Group `infra` → RED, 4 errors (connection refused; there's no nginx here). The output is in the report.
+
+== 3. Patches: authors, protected paths, comments, directives, floats
+
+== 4. Test-first order visible in the patches (rule 3, INC-12 G2)
+
+== 13 finding(s). Every one is raised to the owner with a ruling before any code review.
+exit: 1

@@ -6,7 +6,7 @@
 ---
 
 ## INC-9: `make test-infra` silently tested a stale image
-- **Severity:** S2 (a verification step gave a result for code other than the code under review: a weakened safety property) · **Status:** open (the fix goes to the agent in Batch C)
+- **Severity:** S2 (a verification step gave a result for code other than the code under review: a weakened safety property) · **Status:** resolved (Batch C patch `0001`, verified 2026-11-27)
 - **Detected by:** Claude (it predicted the stale run from the compose file, then confirmed it) · **Asked to investigate by:** the owner
 
 **Summary.** The first Batch B run of `make test-infra` exited 0 but reported `Tests\Feature\Infra\NginxRoutingTest` with 4 warnings. Batch B had moved that test to `tests/Infra` and removed the warnings. The run had used the `pixelforge-dev:local` image built at 01:42, before any Batch B change.
@@ -25,14 +25,22 @@
 
 **Resolution (Batch C, for the agent):** every Makefile target that uses `docker compose run` passes `--build`. That's `test-infra` now, and `check-pf-image` and `record` once OQ-B3 lands. The cost is small: an unchanged tree builds from cache in seconds.
 
-**Verification:** to be filled in when the fix lands. Expected:
-- `make test-infra` right after a source change shows the change, without a manual build;
-- the build step appears in the output.
+**Verification** (Claude, the owner's machine, Git Bash, Batch C patch `0001` applied on `646244c`, 2026-11-27):
+```
+$ sed -i "s/…served by the webhook pool'/…served by the webhook pool RENAMED'/" tests/Infra/NginxRoutingTest.php
+$ make test-infra
+ Image pixelforge-dev:local Building
+ Image pixelforge-dev:local Built
+  ✓ webhook route is served by the webhook pool RENAMED
+  Tests:    4 passed (7 assertions)        make exit: 0
+$ git checkout -- tests/Infra/NginxRoutingTest.php   → tree clean
+```
+The change was picked up with no manual build. (The first attempt rebuilt too, but failed on `curl error 28` network timeouts to codeload.github.com while Composer was downloading packages: a transient on the owner's connection, not the fix.)
 
 ---
 
 ## INC-10: Web requests' operational logs never leave the container
-- **Severity:** S2 (it defeats a safety property: the §14.2 daily chain-head anchor and the §14.1 operational tier depend on these lines reaching Render's logs) · **Status:** open (fix in Batch C)
+- **Severity:** S2 (it defeats a safety property: the §14.2 daily chain-head anchor and the §14.1 operational tier depend on these lines reaching Render's logs) · **Status:** resolved (Batch C patch `0002`, verified 2026-11-27)
 - **Detected by:** Claude, in the Batch B review, then tested
 
 **Summary.** Task 5's `OperationalLogger` writes JSON lines to `php://stdout`. Under PHP-FPM, a worker's stdout is captured by the FPM master and written to FPM's `error_log`. Batch A's Dockerfile deletes `/usr/local/etc/php-fpm.d/*.conf`, which includes the official image's `docker.conf`, the file that points `error_log` at the container's stderr. So the lines go to a file inside the container.
@@ -58,7 +66,10 @@ grep -c http.request /usr/local/var/log/php-fpm.log → 3   (root-only file, -rw
 - Give FPM a global config that sets `error_log = /proc/self/fd/2` and raises `log_limit` above the longest operational line. Keep `decorate_workers_output = no` (already set), so lines arrive as bare JSON.
 - Add an `infra` test proving it: after one HTTP request through nginx, the container's own output (not a file) contains that request's `http.request` line, with the request ID.
 
-**Verification:** to be filled in when the fix lands.
+**Verification** (Claude, the owner's machine, Batch C patch `0002` applied):
+- `docker/php/fpm-global.conf`: `[global] error_log = /proc/self/fd/2`, `log_limit = 8192`. The agent measured the longest line in the suite's operational output and chose about 5.7× that, which is also the official image's `docker.conf` value.
+- `make check-logs` sends one `GET /` with `X-Request-Id: logcheck-1` through nginx. It requires exactly one `"type":"http.request"` line with that request ID in `docker logs`, and that the line is a single JSON object. **Exit 0.**
+- `make test` (532 passed, 3884 assertions) and `make test-infra` (4 passed) still pass with the new config.
 
 ---
 
