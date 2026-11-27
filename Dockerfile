@@ -36,7 +36,7 @@ RUN apt-get update \
     && rm -f /usr/local/etc/php-fpm.d/*.conf \
     && mkdir -p /run/php /usr/local/share/pixelforge /etc/nginx/templates \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
-COPY docker/php/fpm-web.conf docker/php/fpm-webhook.conf /usr/local/etc/php-fpm.d/
+COPY docker/php/fpm-global.conf docker/php/fpm-web.conf docker/php/fpm-webhook.conf /usr/local/etc/php-fpm.d/
 COPY docker/php/pool-header.php /usr/local/share/pixelforge/pool-header.php
 COPY docker/nginx/app.conf /etc/nginx/templates/app.conf
 COPY docker/nginx/tunnel.conf /etc/nginx/conf.d/tunnel.conf
