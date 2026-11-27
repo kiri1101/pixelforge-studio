@@ -4,6 +4,6 @@
   "service": "agent",
   "workspaceFolder": "/workspace",
   "remoteUser": "agent",
-  "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+  "postStartCommand": "bash /sandbox/bin/sandbox-check.sh",
   "waitFor": "postStartCommand"
 }

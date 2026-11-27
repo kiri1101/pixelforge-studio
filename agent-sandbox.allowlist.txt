@@ -1,0 +1,5 @@
+api.github.com
+codeload.github.com
+objects.githubusercontent.com
+repo.packagist.org
+packagist.org

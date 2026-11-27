@@ -12,4 +12,4 @@ dest="/out/${stamp}-base-${base_sha:0:12}"
 mkdir -p "$dest"
 git format-patch base..HEAD -o "$dest" >/dev/null
 echo "exported $(ls "$dest" | wc -l) patch(es) to $dest"
-echo "owner: scripts/apply-patches.ps1 -Batch $(basename "$dest")"
+echo "owner: .\.agent-sandbox\scripts\apply-patches.ps1 -Batch $(basename "$dest")"

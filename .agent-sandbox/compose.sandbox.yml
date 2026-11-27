@@ -1,0 +1,27 @@
+services:
+  proxy:
+    build:
+      context: ./proxy
+    image: agent-sandbox-proxy:local
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/spool/squid
+      - /run
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: ../agent-sandbox.allowlist.txt
+        target: /etc/squid/project-allowlist.txt
+        read_only: true
+    networks:
+      - sbx-internal
+      - sbx-egress
+
+networks:
+  sbx-internal:
+    internal: true
+  sbx-egress: {}

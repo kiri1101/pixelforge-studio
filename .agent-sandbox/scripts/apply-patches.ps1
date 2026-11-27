@@ -4,8 +4,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
-$dir = Join-Path 'D:\pixelforge-work\out' $Batch
+$kit = Split-Path -Parent $PSScriptRoot
+$repo = Split-Path -Parent $kit
+$config = Import-PowerShellDataFile (Join-Path $repo 'agent-sandbox.psd1')
+if (-not $config.OutDir) { throw 'agent-sandbox.psd1 must define OutDir.' }
+$dir = Join-Path $config.OutDir $Batch
 
 $patches = @(Get-ChildItem -Path $dir -Filter '*.patch' | Sort-Object Name)
 if ($patches.Count -eq 0) {
@@ -23,11 +26,13 @@ if ($forbidden) {
     throw "A patch touches Git metadata or hook paths. Refusing. Inspect: $($forbidden[0].Path)"
 }
 
-$sandboxPaths = '^(\+\+\+|---) [ab]/(\.devcontainer/|compose\.agent\.yml|scripts/sync-to-agent\.ps1|scripts/apply-patches\.ps1|scripts/agent/|\.github/)'
-$sandbox = $patches | Select-String -Pattern $sandboxPaths
+$protected = @('.agent-sandbox/', 'agent-sandbox.psd1', 'agent-sandbox.allowlist.txt', '.github/') + @($config.ProtectedPaths)
+$escaped = ($protected | Where-Object { $_ } | ForEach-Object { [regex]::Escape($_) }) -join '|'
+$sandboxPattern = "^(\+\+\+|---) [ab]/($escaped)"
+$sandbox = $patches | Select-String -Pattern $sandboxPattern
 if ($sandbox -and -not $AllowSandboxChanges) {
     $files = ($sandbox | ForEach-Object { $_.Line }) | Sort-Object -Unique
-    throw ("These patches change the sandbox or CI, which needs your explicit review:`n" + ($files -join "`n") + "`nRe-run with -AllowSandboxChanges after reading them.")
+    throw ("These patches change the sandbox, its configuration or CI, which needs your explicit review:`n" + ($files -join "`n") + "`nRe-run with -AllowSandboxChanges after reading them.")
 }
 
 $ownerEmail = (git -C $repo config user.email).Trim()

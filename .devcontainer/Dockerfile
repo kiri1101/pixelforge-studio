@@ -12,7 +12,7 @@ ARG USER_UID=1000
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-       git unzip ca-certificates curl iptables ipset dnsutils sudo make \
+       git unzip ca-certificates curl make \
        libpq-dev libicu-dev libzip-dev postgresql-client \
   && rm -rf /var/lib/apt/lists/*
 
@@ -35,14 +35,8 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
   && npm cache clean --force
 
-COPY init-firewall.sh /usr/local/bin/init-firewall.sh
-RUN chmod 0755 /usr/local/bin/init-firewall.sh \
-  && chown root:root /usr/local/bin/init-firewall.sh \
-  && echo "${USERNAME} ALL=(root) NOPASSWD: /usr/local/bin/init-firewall.sh" > /etc/sudoers.d/agent-firewall \
-  && chmod 0440 /etc/sudoers.d/agent-firewall
-
 RUN useradd -m -u "${USER_UID}" -s /bin/bash "${USERNAME}" \
-  && mkdir -p /workspace /git /out "/home/${USERNAME}/.claude" \
+  && mkdir -p /workspace /git /out /sandbox "/home/${USERNAME}/.claude" \
   && chown -R "${USERNAME}:${USERNAME}" /workspace /git /out "/home/${USERNAME}/.claude"
 
 ENV XDEBUG_MODE=coverage \

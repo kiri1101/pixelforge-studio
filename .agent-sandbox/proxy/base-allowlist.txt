@@ -1,0 +1,12 @@
+api.anthropic.com
+claude.ai
+claude.com
+platform.claude.com
+mcp-proxy.anthropic.com
+downloads.claude.ai
+storage.googleapis.com
+registry.npmjs.org
+bridge.claudeusercontent.com
+code.claude.com
+github.com
+raw.githubusercontent.com

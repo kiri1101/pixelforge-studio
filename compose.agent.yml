@@ -1,5 +1,8 @@
 name: pixelforge-agent
 
+include:
+  - .agent-sandbox/compose.sandbox.yml
+
 services:
   agent:
     build:
@@ -7,9 +10,10 @@ services:
     image: pixelforge-agent:local
     user: agent
     working_dir: /workspace
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       APP_ENV: local
       APP_TIMEZONE: UTC
@@ -23,6 +27,13 @@ services:
       DB_PASSWORD: agent-local-only
       REDIS_HOST: valkey
       REDIS_PORT: "6379"
+      HTTPS_PROXY: http://proxy:3128
+      HTTP_PROXY: http://proxy:3128
+      https_proxy: http://proxy:3128
+      http_proxy: http://proxy:3128
+      NO_PROXY: postgres,valkey,localhost,127.0.0.1
+      no_proxy: postgres,valkey,localhost,127.0.0.1
+      SANDBOX_MUST_BLOCK: https://pixelforge.promptedit.dev
       GIT_AUTHOR_NAME: ${AGENT_GIT_NAME:?set AGENT_GIT_NAME to the owner's name}
       GIT_AUTHOR_EMAIL: ${AGENT_GIT_EMAIL:?set AGENT_GIT_EMAIL to the owner's GitHub email}
       GIT_COMMITTER_NAME: ${AGENT_GIT_NAME}
@@ -32,6 +43,18 @@ services:
       - pf-agent-git:/git
       - pf-agent-claude:/home/agent/.claude
       - type: bind
+        source: ./.agent-sandbox/scripts/agent
+        target: /sandbox/bin
+        read_only: true
+      - type: bind
+        source: ./.agent-sandbox/proxy/base-allowlist.txt
+        target: /sandbox/base-allowlist.txt
+        read_only: true
+      - type: bind
+        source: ./agent-sandbox.allowlist.txt
+        target: /sandbox/project-allowlist.txt
+        read_only: true
+      - type: bind
         source: D:/Freelance/pixelforge/docs
         target: /spec
         read_only: true
@@ -39,9 +62,9 @@ services:
         source: D:/pixelforge-work/out
         target: /out
     networks:
-      - internal
-      - egress
+      - sbx-internal
     depends_on:
+      - proxy
       - postgres
       - valkey
     stdin_open: true
@@ -58,7 +81,7 @@ services:
     volumes:
       - pf-agent-pg:/var/lib/postgresql
     networks:
-      - internal
+      - sbx-internal
 
   valkey:
     image: valkey/valkey:8.1.12@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7
@@ -73,12 +96,7 @@ services:
       - --appendonly
       - "no"
     networks:
-      - internal
-
-networks:
-  internal:
-    internal: true
-  egress: {}
+      - sbx-internal
 
 volumes:
   pf-agent-work:
