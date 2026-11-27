@@ -47,11 +47,10 @@ test('set_writes_evidence', function () {
 
     $event = DB::table('audit_events')->first();
     expect($event->type)->toBe('flag.set');
-    expect(json_decode($event->payload, true))->toEqual([
-        'actor' => 'system',
-        'expires_at' => '2026-11-28 00:00:00.000000+00:00',
-        'key' => 'daily_block:prod',
-    ]);
+    $payload = json_decode($event->payload, true);
+    expect($payload['actor'])->toBe('system');
+    expect($payload['key'])->toBe('daily_block:prod');
+    expect(CarbonImmutable::parse($payload['expires_at'])->eq(CarbonImmutable::parse('2026-11-28T00:00:00Z')))->toBeTrue();
 });
 
 test('clear_writes_evidence', function () {

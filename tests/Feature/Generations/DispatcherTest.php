@@ -250,3 +250,42 @@ test('a_run_holds_the_gate_of_each_label_it_fills', function () {
     expect($held)->toHaveCount(2);
     expect(collect($held)->pluck('objsubid')->all())->toBe([2, 2]);
 });
+
+test('the_slot_cap_holds_when_run_and_grant_resend_race', function () {
+    Redis::connection('pixelforge')->flushdb();
+    ($this->rows)('prod', Status::Processing, 2);
+    $pending = Generation::factory()->create(['api_key_label' => 'prod']);
+    $parked = Generation::factory()->create(['api_key_label' => 'prod', 'status' => Status::Unconfirmed, 'parked_at' => '2026-11-26T00:00:00Z']);
+    config(['database.connections.gate_holder' => config('database.connections.pgsql')]);
+    $holder = DB::connection('gate_holder');
+    $holder->beginTransaction();
+    $holder->select('select id from generations where id = ? for update', [$pending->id]);
+    $lockWaiters = fn () => DB::selectOne("select count(*) as c from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'")->c;
+
+    $run = new Process([PHP_BINARY, 'artisan', 'dispatcher:run', 'prod'], base_path(), ($this->workerEnv)());
+    $run->setTimeout(240);
+    $run->start();
+    $deadline = microtime(true) + 90;
+    while ($lockWaiters() < 1 && $run->isRunning() && microtime(true) < $deadline) {
+        usleep(100_000);
+    }
+
+    $code = 'echo app(App\Generations\Dispatcher::class)->grantResend("'.$parked->id.'") ? "GRANTED" : "REFUSED";';
+    $resend = new Process([PHP_BINARY, 'artisan', 'tinker', '--execute='.$code], base_path(), ($this->workerEnv)());
+    $resend->setTimeout(240);
+    $resend->start();
+    $deadline = microtime(true) + 90;
+    while ($resend->isRunning() && $lockWaiters() < 2 && microtime(true) < $deadline) {
+        usleep(100_000);
+    }
+
+    $holder->commit();
+    $run->wait();
+    $resend->wait();
+
+    expect($run->getExitCode())->toBe(0, $run->getOutput().$run->getErrorOutput());
+    expect($resend->getExitCode())->toBe(0, $resend->getOutput().$resend->getErrorOutput());
+    expect(Generation::query()->where('api_key_label', 'prod')->slot()->count())->toBeLessThanOrEqual(3);
+    expect(Generation::query()->where('api_key_label', 'prod')->slot()->count())->toBe(3);
+    expect(Redis::connection('pixelforge')->llen('queues:submissions'))->toBe(1);
+});
