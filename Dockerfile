@@ -13,7 +13,7 @@ RUN curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.ph
 FROM ${PHP_IMAGE} AS base
 ARG PHPREDIS_VERSION=6.3.0
 ARG NGINX_VERSION=1.30.8-1~trixie
-ARG NGINX_KEY_FINGERPRINT=573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62
+ARG NGINX_SIGNING_FPR=573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62
 ENV PORT=8080 \
     APP_ENV=production \
     LOG_CHANNEL=stderr
@@ -26,7 +26,7 @@ RUN apt-get update \
     && apt-get purge -y --auto-remove libpq-dev libicu-dev libsodium-dev \
     && apt-get install -y --no-install-recommends libpq5 libicu76 libsodium23 \
     && curl -fsSL https://nginx.org/keys/nginx_signing.key -o /tmp/nginx_signing.key \
-    && gpg --show-keys --with-colons /tmp/nginx_signing.key | grep -q "^fpr:::::::::${NGINX_KEY_FINGERPRINT}:" \
+    && gpg --show-keys --with-colons /tmp/nginx_signing.key | grep -q "^fpr:::::::::${NGINX_SIGNING_FPR}:" \
     && gpg --dearmor < /tmp/nginx_signing.key > /usr/share/keyrings/nginx-archive-keyring.gpg \
     && echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian trixie nginx" > /etc/apt/sources.list.d/nginx.list \
     && printf 'Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n' > /etc/apt/preferences.d/99nginx \
