@@ -129,7 +129,7 @@ test('redaction_happens_before_hash', function () {
     $row = DB::selectOne("select hash, payload::text as payload_text, to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"+00:00\"') as occurred from audit_events");
     expect($row->payload_text)->not->toContain('sig=')->not->toContain('sk_test_fake')->not->toContain('whsec_');
 
-    $canonical = '{"generation_id":null,"occurred_at":"'.$row->occurred.'","payload":{"image_url":"https://cdn.x/i/abc.png","note":"[redacted]_fixture"},"request_id":"req-1","type":"provider.request"}';
+    $canonical = '{"generation_id":null,"occurred_at":"'.$row->occurred.'","payload":{"image_url":"https://cdn.x/i/abc.png","note":"[redacted]"},"request_id":"req-1","type":"provider.request"}';
     expect($row->hash)->toBe(hash('sha256', str_repeat('0', 64).$canonical));
 });
 
@@ -251,4 +251,36 @@ test('concurrent_appends_never_fork', function () {
     }
     expect(collect($rows)->pluck('prev_hash')->unique())->toHaveCount(200);
     expect(verifyExit())->toBe(0);
+});
+
+test('uppercase_generation_id_is_normalised_and_verifies', function () {
+    evidence('a.n', ['n' => 1], '0B6F2C52-3F0E-4D3C-9D55-6A1F6F7B6A11');
+
+    expect(DB::table('audit_events')->value('generation_id'))->toBe('0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11');
+    expect(verifyExit())->toBe(0);
+});
+
+test('invalid_generation_id_is_rejected', function () {
+    expect(fn () => evidence('a.n', [], 'not-a-uuid'))->toThrow(InvalidArgumentException::class);
+    expect(DB::table('audit_events')->count())->toBe(0);
+});
+
+test('sql_log_never_contains_binding_values', function () {
+    $lines = [];
+    app()->instance(OperationalLogger::class, new OperationalLogger(new Redactor, function (string $line) use (&$lines) {
+        $lines[] = $line;
+    }));
+    $prompt = 'a fox painting https://ref.example/p.png';
+    $session = 'fake-csrf-token-xyz';
+
+    evidence('provider.request', ['prompt' => $prompt]);
+    DB::table('sessions')->insert(['id' => 's1', 'payload' => $session, 'last_activity' => 1]);
+    DB::table('sessions')->where('id', 's1')->update(['payload' => $session.'-2']);
+
+    $all = implode("\n", $lines);
+    expect($all)->not->toContain($prompt)->not->toContain('fox painting')->not->toContain($session);
+    expect($all)->toContain(hash('sha256', '{"prompt":"a fox painting https://ref.example/p.png"}'));
+    expect($all)->toContain(hash('sha256', $session))->toContain(hash('sha256', $session.'-2'));
+    $summaries = collect($lines)->map(fn ($l) => json_decode($l, true))->where('type', 'db.query')->pluck('bindings')->flatten(1);
+    expect($summaries->contains(['type' => 'string', 'length' => strlen($session), 'sha256' => hash('sha256', $session)]))->toBeTrue();
 });

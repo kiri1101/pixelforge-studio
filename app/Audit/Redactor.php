@@ -35,7 +35,7 @@ final class Redactor
             return $value;
         }
 
-        $value = preg_replace('/whsec_[A-Za-z0-9]+/', self::REPLACEMENT, $value);
+        $value = preg_replace('/whsec_[^\s"\'`,;&]+/', self::REPLACEMENT, $value);
 
         if (is_string($key) && strtolower($key) === 'image_url') {
             return $this->stripUrl($value);
@@ -60,6 +60,6 @@ final class Redactor
      */
     private static function removedKeys(): array
     {
-        return ['authorization', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key'];
+        return ['authorization', 'cookie', 'set-cookie', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key'];
     }
 }

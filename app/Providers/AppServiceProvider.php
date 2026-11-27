@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Audit\BindingSummary;
 use App\Audit\OperationalLogger;
 use App\Audit\Redactor;
 use Carbon\CarbonImmutable;
@@ -40,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
         DB::listen(function (QueryExecuted $query): void {
             app(OperationalLogger::class)->log('db.query', [
                 'sql' => trim((string) preg_replace('/\s+/', ' ', $query->sql)),
-                'bindings' => $query->bindings,
+                'bindings' => BindingSummary::of($query->bindings),
                 'ms' => $query->time,
             ]);
         });

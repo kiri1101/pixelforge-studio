@@ -5,6 +5,8 @@ namespace App\Audit;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 
 final class AuditLog
@@ -22,6 +24,13 @@ final class AuditLog
     {
         if (DB::transactionLevel() < 1) {
             throw new LogicException('Audit evidence must be written inside the caller\'s transaction.');
+        }
+
+        if ($generationId !== null) {
+            $generationId = strtolower($generationId);
+            if (! Str::isUuid($generationId)) {
+                throw new InvalidArgumentException('Invalid generation id.');
+            }
         }
 
         DB::select('select pg_advisory_xact_lock(?)', [self::CHAIN_LOCK]);

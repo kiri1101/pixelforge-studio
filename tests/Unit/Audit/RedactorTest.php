@@ -39,14 +39,22 @@ test('removes_whsec_anywhere_in_strings', function () {
         'b' => 'prefix whsec_Abc123 suffix and whsec_Zz9',
         'c' => ['d' => ['signing whsec_test']],
         'e' => 42,
+        'f' => 'x=whsec_a+b/c=d_e;y',
+        'g' => '"whsec_q-r",z',
     ]);
 
     expect($out)->toBe([
-        'a' => '[redacted]_fixture',
+        'a' => '[redacted]',
         'b' => 'prefix [redacted] suffix and [redacted]',
         'c' => ['d' => ['signing [redacted]']],
         'e' => 42,
+        'f' => 'x=[redacted];y',
+        'g' => '"[redacted]",z',
     ]);
+});
+
+test('removes_cookie_headers', function () {
+    expect((new Redactor)->redact(['Cookie' => 'laravel_session=fake', 'SET-COOKIE' => 'a=b', 'ok' => 1]))->toBe(['ok' => 1]);
 });
 
 test('image_url_without_a_path_keeps_only_scheme_and_host', function () {
