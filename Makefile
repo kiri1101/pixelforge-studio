@@ -45,4 +45,4 @@ record:
 	$(TUNNEL) exec -T app php scripts/record.php
 
 check-pf-image:
-	$(COMPOSE) exec -T app php scripts/check-pf-image.php
+	$(COMPOSE) run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php

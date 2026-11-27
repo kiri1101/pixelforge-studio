@@ -12,6 +12,16 @@ This Vue starter kit utilizes Vue 3 and the Composition API, TypeScript, Tailwin
 
 Documentation for all Laravel starter kits can be found on the [Laravel website](https://laravel.com/docs/starter-kits).
 
+## Make targets and Git Bash on Windows
+
+`make check-pf-image` mounts `./docs` into the container with `-v "$(pwd)/docs:/var/www/html/docs"`. Run through `make`, it needs nothing extra: `make` does not apply Git Bash's path conversion.
+
+Running the same `docker compose ... -v "$(pwd)/docs:/var/www/html/docs" ...` line directly in a Git Bash shell does need `MSYS_NO_PATHCONV=1` in front of it. Without it, Git Bash rewrites the `/var/www/html/docs` part of the argument into a Windows path and the mount fails or lands in the wrong place.
+
+```
+MSYS_NO_PATHCONV=1 docker compose -f compose.dev.yml run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
+```
+
 ## Contributing
 
 Thank you for considering contributing to our starter kit! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
