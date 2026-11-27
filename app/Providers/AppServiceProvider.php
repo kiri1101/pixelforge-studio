@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Audit\OperationalLogger;
+use App\Audit\Redactor;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +18,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(OperationalLogger::class, fn (): OperationalLogger => new OperationalLogger(
+            new Redactor,
+            function (string $line): void {
+                file_put_contents((string) config('logging.operational_stream'), $line.PHP_EOL, FILE_APPEND);
+            },
+        ));
     }
 
     /**
@@ -24,6 +32,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->logQueries();
+    }
+
+    protected function logQueries(): void
+    {
+        DB::listen(function (QueryExecuted $query): void {
+            app(OperationalLogger::class)->log('db.query', [
+                'sql' => trim((string) preg_replace('/\s+/', ' ', $query->sql)),
+                'bindings' => $query->bindings,
+                'ms' => $query->time,
+            ]);
+        });
     }
 
     /**

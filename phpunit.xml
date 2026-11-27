@@ -33,6 +33,7 @@
         <server name="DB_DATABASE" value="pixelforge_test" force="true"/>
         <server name="DB_USERNAME" value="pf_owner" force="true"/>
         <server name="DB_URL" value="" force="true"/>
+        <server name="OPERATIONAL_LOG_STREAM" value="/dev/null" force="true"/>
         <server name="MAIL_MAILER" value="array" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="SESSION_DRIVER" value="array" force="true"/>

@@ -18,6 +18,8 @@ return [
     |
     */
 
+    'operational_stream' => env('OPERATIONAL_LOG_STREAM', 'php://stdout'),
+
     'default' => env('LOG_CHANNEL', 'stack'),
 
     /*
