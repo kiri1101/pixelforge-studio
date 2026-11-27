@@ -1,3 +1,4 @@
+export MSYS_NO_PATHCONV := 1
 COMPOSE := docker compose -f compose.dev.yml
 TUNNEL := $(COMPOSE) -f compose.tunnel.yml
 FILTER ?=
@@ -24,7 +25,7 @@ check-logs:
 	$(COMPOSE) run -d --build --name pixelforge-logs --entrypoint supervisord app -n -c /etc/supervisord.conf
 	sleep 5
 	status=0; \
-	docker exec pixelforge-logs curl -s -o /dev/null -H 'X-Request-Id: logcheck-1' http://127.0.0.1:8080/ || status=1; \
+	docker exec pixelforge-logs curl -s -o /dev/null -H 'X-Request-Id: logcheck-1' http://127.0.0.1:8080/ || { echo "curl request failed"; status=1; }; \
 	sleep 1; \
 	lines=$$(docker logs pixelforge-logs 2>&1 | grep -F '"type":"http.request"' | grep -F '"request_id":"logcheck-1"'); \
 	count=$$(printf '%s\n' "$$lines" | grep -c .); \

@@ -14,9 +14,9 @@ Documentation for all Laravel starter kits can be found on the [Laravel website]
 
 ## Make targets and Git Bash on Windows
 
-`make check-pf-image` mounts `./docs` into the container with `-v "$(pwd)/docs:/var/www/html/docs"`. Run through `make`, it needs nothing extra: `make` does not apply Git Bash's path conversion.
+`make check-pf-image` mounts `./docs` into the container with `-v "$(pwd)/docs:/var/www/html/docs"`. The Makefile sets `MSYS_NO_PATHCONV=1` itself (it is ignored outside MSYS), so every `make` target needs nothing extra.
 
-Running the same `docker compose ... -v "$(pwd)/docs:/var/www/html/docs" ...` line directly in a Git Bash shell does need `MSYS_NO_PATHCONV=1` in front of it. Without it, Git Bash rewrites the `/var/www/html/docs` part of the argument into a Windows path and the mount fails or lands in the wrong place.
+Running the same `docker compose ... -v "$(pwd)/docs:/var/www/html/docs" ...` line directly in a Git Bash shell, outside `make`, needs `MSYS_NO_PATHCONV=1` in front of it. Without it, Git Bash rewrites the `/var/www/html/docs` part of the argument into a Windows path and the mount fails or lands in the wrong place.
 
 ```
 MSYS_NO_PATHCONV=1 docker compose -f compose.dev.yml run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
