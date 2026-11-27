@@ -1,8 +1,13 @@
 <?php
 
-use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\Factory;
 
 pest()->group('infra');
+
+function httpClient(): Factory
+{
+    return new Factory;
+}
 
 function appBaseUrl(): string
 {
@@ -15,7 +20,7 @@ function tunnelBaseUrl(): string
 }
 
 test('webhook route is served by the webhook pool', function () {
-    $response = Http::timeout(5)
+    $response = httpClient()->timeout(5)
         ->withBody('{}', 'application/json')
         ->post(appBaseUrl().'/webhooks/pixelforge/dev');
 
@@ -23,7 +28,7 @@ test('webhook route is served by the webhook pool', function () {
 });
 
 test('webhook body over 256kb is rejected by nginx', function () {
-    $response = Http::timeout(5)
+    $response = httpClient()->timeout(5)
         ->withBody(str_repeat('a', 262145), 'application/json')
         ->post(appBaseUrl().'/webhooks/pixelforge/dev');
 
@@ -31,8 +36,8 @@ test('webhook body over 256kb is rejected by nginx', function () {
 });
 
 test('tunnel server block refuses non webhook paths', function () {
-    $root = Http::timeout(5)->get(tunnelBaseUrl().'/');
-    $webhook = Http::timeout(5)
+    $root = httpClient()->timeout(5)->get(tunnelBaseUrl().'/');
+    $webhook = httpClient()->timeout(5)
         ->withBody('{}', 'application/json')
         ->post(tunnelBaseUrl().'/webhooks/pixelforge/dev');
 
@@ -42,7 +47,7 @@ test('tunnel server block refuses non webhook paths', function () {
 });
 
 test('webhook path through index.php path info is not served by the web pool', function () {
-    $response = Http::timeout(5)
+    $response = httpClient()->timeout(5)
         ->withBody('{}', 'application/json')
         ->post(appBaseUrl().'/index.php/webhooks/pixelforge/prod');
 

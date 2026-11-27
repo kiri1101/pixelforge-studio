@@ -1,9 +1,10 @@
 COMPOSE := docker compose -f compose.dev.yml
+TUNNEL := $(COMPOSE) -f compose.tunnel.yml
 FILTER ?=
 PEST_FILTER := $(if $(FILTER),--filter=$(FILTER),)
 PEST_CLASS := $(if $(CLASS),--class="$(CLASS)",)
 
-.PHONY: up down test test-infra mutate patches record measure-image
+.PHONY: up down test test-infra mutate patches record tunnel check-pf-image
 
 up:
 	$(COMPOSE) up -d --build --wait app
@@ -25,8 +26,11 @@ mutate:
 patches:
 	scripts/agent/export-patches.sh
 
-record:
-	$(COMPOSE) exec -T app php scripts/record.php
+tunnel:
+	$(TUNNEL) up -d tunnel
 
-measure-image:
-	$(COMPOSE) exec -T app php scripts/measure-image.php
+record:
+	$(TUNNEL) exec -T app php scripts/record.php
+
+check-pf-image:
+	$(COMPOSE) exec -T app php scripts/check-pf-image.php
