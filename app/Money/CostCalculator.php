@@ -9,7 +9,7 @@ final class CostCalculator
 {
     /**
      * @param  array<string, int>  $usage
-     * @param  array<string, string|int>  $rates
+     * @param  array<string, BigDecimal|string|int>  $rates
      */
     public function providerCost(array $usage, array $rates): BigDecimal
     {

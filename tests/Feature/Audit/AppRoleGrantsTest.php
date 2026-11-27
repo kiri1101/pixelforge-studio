@@ -40,3 +40,20 @@ test('app_role_cannot_update_or_delete_audit_events', function (string $sql) {
     'update' => ["UPDATE audit_events SET type = 'tampered'"],
     'delete' => ['DELETE FROM audit_events'],
 ]);
+
+test('app_role_can_read_and_write_generations', function () {
+    $app = DB::connection('pf_app_probe');
+    $userId = DB::table('users')->insertGetId(['name' => 'g', 'email' => 'g@example.com', 'password' => 'x']);
+    $id = '0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11';
+
+    $app->table('generations')->insert([
+        'id' => $id, 'user_id' => $userId, 'client_submission_id' => '1b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11',
+        'api_key_label' => 'dev', 'prompt' => 'p', 'size' => '1024x1024', 'quality' => 'medium',
+        'reference_images' => '[]', 'status' => 'pending', 'markup' => '1.25',
+        'estimate_min_usd' => '0.01', 'estimate_max_usd' => '0.02',
+    ]);
+    $app->table('generations')->where('id', $id)->update(['status' => 'submitting']);
+
+    expect($app->table('generations')->where('id', $id)->value('status'))->toBe('submitting');
+    expect($app->table('generations')->where('id', $id)->delete())->toBe(1);
+});
