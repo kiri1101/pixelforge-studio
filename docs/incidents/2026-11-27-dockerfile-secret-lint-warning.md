@@ -1,5 +1,5 @@
 # INC-6: BuildKit flagged a public key fingerprint as a secret
-- **Date:** 2026-11-27 · **Severity:** S3 (a nuisance: the build finished, no secret was involved) · **Status:** open (the fix is the first item of Batch B)
+- **Date:** 2026-11-27 · **Severity:** S3 (a nuisance: the build finished, no secret was involved) · **Status:** resolved (Batch B patch `0001`, verified 2026-11-27)
 - **Detected by:** the owner, on the first image build · **Resolved by:** the agent (Batch B), reviewed by the owner and Claude
 - **Authors:** Claude (the owner's session), reviewed by the owner.
 
@@ -35,10 +35,13 @@ The value is the fingerprint of nginx.org's **public** signing key (`573BFD6B…
 - **Explicitly rejected:** `# check=skip=SecretsUsedInArgOrEnv`. It switches the check off for the whole Dockerfile, so a real secret added later would go unflagged. It's also a check-disabling directive, which the owner's rule leaves to humans only.
 
 ## Verification
-To be filled in when the fix lands. The owner runs the following, and the output must show **no warnings**:
-
-```powershell
-docker build --check .
+Run by Claude on the owner's machine (Git Bash), with the Batch B patches applied on `6310b40`:
+```
+$ docker build --check .
+Check complete, no warnings found.
+exit: 0
+$ docker build -q -t pixelforge:prod-local .
+sha256:8e33f50ff3218e419882715241cf86091b3149922e69f3390f6a6a8ef0be7666   (exit 0)
 ```
 
 ## What went well / what didn't
@@ -57,8 +60,8 @@ docker build --check .
 ## Action items (owner, status)
 | # | Action | Owner | Status |
 |---|---|---|---|
-| B1 | Rename `NGINX_KEY_FINGERPRINT` to `NGINX_SIGNING_FPR` (both uses), as Batch B's opening item | Agent | open |
-| B2 | Verify B1 with `docker build --check .`: no warnings; paste the output above | Owner | open |
+| B1 | Rename `NGINX_KEY_FINGERPRINT` to `NGINX_SIGNING_FPR` (both uses), as Batch B's opening item | Agent | done (patch `0001`) |
+| B2 | Verify B1 with `docker build --check .`: no warnings; paste the output above | Owner → Claude (C5) | done |
 | B3 | Add Dockerfile skip directives (`# check=skip=…`, `# hadolint ignore=…`) to the plan's banned-directive list, so `forbid-directives.sh` (Task 18) fails on them | Claude (plan) → Agent (script) | plan updated; script pending Task 18 |
 | B4 | Add a `docker build --check .` step to CI (Task 18) that **fails on any warning**. Confirm that the exit code is non-zero on a warning. If it isn't, enforce it with `# check=error=true`, which tightens the checks rather than disabling them | Claude (plan) → Agent (workflow) | plan updated; workflow pending Task 18 |
 | B5 | Add `docker build --check .` to the owner-run checklist for every batch that changes the Dockerfile | Claude (plan) | done |

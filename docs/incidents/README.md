@@ -34,8 +34,10 @@
 | INC-4 | 2026-11-26 | A firewall re-run locked out the agent session | S2 | resolved |
 | INC-5 | 2026-11-26 | Packagist unreachable: IP allowlisting can't follow a 3-second DNS TTL | S2 | resolved (replaced by the agent-sandbox kit) |
 
-| INC-6 | 2026-11-27 | BuildKit flagged a public key fingerprint as a secret | S3 | open |
-| INC-7 | 2026-11-27 | Every `compose.dev.yml` command fails without a Cloudflare tunnel token | S2 | open |
+| INC-6 | 2026-11-27 | BuildKit flagged a public key fingerprint as a secret | S3 | resolved (Batch B, verified) |
+| INC-7 | 2026-11-27 | Every `compose.dev.yml` command fails without a Cloudflare tunnel token | S2 | resolved (Batch B, verified) |
 | INC-8 | 2026-11-27 | `make` isn't available on the owner's machine | S3 | resolved |
+| INC-9 | 2026-11-27 | `make test-infra` silently tested a stale image | S2 | open |
+| INC-10 | 2026-11-27 | Web requests' operational logs never leave the container | S2 | open |
 
-INC-1 to INC-5 are recorded in [`2026-11-26-agent-sandbox-network.md`](2026-11-26-agent-sandbox-network.md). INC-6 is in [`2026-11-27-dockerfile-secret-lint-warning.md`](2026-11-27-dockerfile-secret-lint-warning.md). INC-7 and INC-8 are in [`2026-11-27-owner-run-test-infra.md`](2026-11-27-owner-run-test-infra.md).
+INC-1 to INC-5 are recorded in [`2026-11-26-agent-sandbox-network.md`](2026-11-26-agent-sandbox-network.md). INC-6 is in [`2026-11-27-dockerfile-secret-lint-warning.md`](2026-11-27-dockerfile-secret-lint-warning.md). INC-7 and INC-8 are in [`2026-11-27-owner-run-test-infra.md`](2026-11-27-owner-run-test-infra.md). INC-9 and INC-10 are in [`2026-11-27-batch-b-owner-checks.md`](2026-11-27-batch-b-owner-checks.md).

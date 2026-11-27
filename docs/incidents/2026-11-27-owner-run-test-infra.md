@@ -6,7 +6,17 @@
 ---
 
 ## INC-7: Every `compose.dev.yml` command fails without a Cloudflare tunnel token
-- **Severity:** S2 (it blocked the owner-run tests; `make up`, `make test` and `make test-infra` all hit it) · **Status:** open (the fix goes to the agent in Batch B)
+- **Severity:** S2 (it blocked the owner-run tests; `make up`, `make test` and `make test-infra` all hit it) · **Status:** resolved (Batch B patch `0002`, verified 2026-11-27)
+
+**Verification of the fix** (Claude, owner's machine, Git Bash, `CLOUDFLARE_TUNNEL_TOKEN` unset, Batch B applied):
+```
+$ docker compose -f compose.dev.yml config --quiet                         → exit 0
+$ docker compose -f compose.dev.yml -f compose.tunnel.yml config --quiet   → exit 1:
+  required variable CLOUDFLARE_TUNNEL_TOKEN is missing a value: set CLOUDFLARE_TUNNEL_TOKEN
+$ make test-infra   (after rebuilding pixelforge-dev:local; see INC-9)
+  PASS Tests\Infra\NginxRoutingTest — 4 passed (7 assertions), 0 warnings; exit 0
+```
+The `.env` warning finding (C3) is also fixed: the infra tests no longer boot the app.
 - **Detected by:** Claude, running the `test-infra` steps for the owner · **Workaround by:** Claude
 
 **Summary.** The first compose command failed before doing anything:
@@ -85,8 +95,8 @@ $ CLOUDFLARE_TUNNEL_TOKEN=unused-profile-inactive make test-infra
 | # | Action | Owner | Status |
 |---|---|---|---|
 | C1 | Decide the INC-7 fix | Owner | done: `compose.tunnel.yml` (27 Nov) |
-| C2 | Implement C1 in Batch B, with cloudflared pinned by digest (plan: "Batch B opening item … INC-7") | Agent | open |
-| C3 | Make the `infra` test run warning-free (the `.env` finding), with no directive and no `.env` in the image | Agent | open (same Batch B item) |
+| C2 | Implement C1 in Batch B, with cloudflared pinned by digest (plan: "Batch B opening item … INC-7") | Agent | done (patch `0002`), verified |
+| C3 | Make the `infra` test run warning-free (the `.env` finding), with no directive and no `.env` in the image | Agent | done (patch `0002`), verified |
 | C4 | Decide how owner-run targets run on Windows | Owner | done: option 1, GNU make from Git Bash |
 | C4a | Install and verify GNU make 4.4.1 | Claude | done |
 | C5 | Before handing over an owner-run step, run it on the owner's machine | Claude | adopted 2026-11-27 |
