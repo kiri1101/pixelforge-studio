@@ -74,3 +74,8 @@ test('uses_given_markup_not_config', function () {
 
     expect($charge->isEqualTo(BigDecimal::of('1.30')))->toBeTrue();
 });
+
+test('rejects_negative_token_counts', function (string $type) {
+    (new CostCalculator)->providerCost(usage([$type => -1]), rates());
+})->with(['input_text_tokens', 'input_image_tokens', 'output_tokens', 'reasoning_tokens'])
+    ->throws(InvalidArgumentException::class);

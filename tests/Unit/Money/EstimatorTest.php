@@ -47,3 +47,21 @@ test('rejects_float_rates_in_pricing_body', function () {
 
     (new Estimator)->maxForOption('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
 })->throws(InvalidArgumentException::class);
+
+test('rejects_negative_reference_count', function (int $count) {
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', $count, PricingBody::make(), BigDecimal::of('1.25'));
+})->with([-1, -2])->throws(InvalidArgumentException::class);
+
+test('rejects_unknown_size_and_quality', function (string $size, string $quality) {
+    (new Estimator)->estimate('abcd', $size, $quality, 0, PricingBody::make(), BigDecimal::of('1.25'));
+})->with([
+    'size' => ['999x999', 'high'],
+    'quality' => ['1536x1024', 'ultra'],
+    'both' => ['999x999', 'ultra'],
+])->throws(InvalidArgumentException::class);
+
+test('zero_references_add_no_image_tokens', function () {
+    $max = (new Estimator)->maxForOption(str_repeat('a', 34), '1536x1024', 'high', 0, PricingBody::make(), BigDecimal::of('1.25'));
+
+    expect($max->isEqualTo(BigDecimal::of('0.44756875')))->toBeTrue();
+});

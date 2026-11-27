@@ -4,6 +4,7 @@ namespace App\Money;
 
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use InvalidArgumentException;
 
 final class Estimator
 {
@@ -12,7 +13,16 @@ final class Estimator
      */
     public function estimate(string $prompt, string $size, string $quality, int $referenceCount, array $pricingBody, BigDecimal $markup): Estimate
     {
+        if ($referenceCount < 0) {
+            throw new InvalidArgumentException('Reference count cannot be negative.');
+        }
+
         $pricing = $this->read($pricingBody);
+
+        if (! isset($pricing['reasoning'][$quality], $pricing['output'][$quality][$size])) {
+            throw new InvalidArgumentException('Unknown size or quality.');
+        }
+
         $text = $this->bounds($prompt, $pricing);
         $reasoning = $pricing['reasoning'][$quality];
         $image = $pricing['imageTokensPerReference'] * $referenceCount;
