@@ -50,7 +50,7 @@ record:
 
 scrub:
 	mkdir -p tests/Fixtures/pixelforge
-	$(COMPOSE) run --rm --build --no-deps -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
+	$(COMPOSE) run --rm --build --no-deps -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
 
 check-pf-image:
 	$(COMPOSE) run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
