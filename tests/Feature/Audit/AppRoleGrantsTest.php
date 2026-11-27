@@ -57,3 +57,16 @@ test('app_role_can_read_and_write_generations', function () {
     expect($app->table('generations')->where('id', $id)->value('status'))->toBe('submitting');
     expect($app->table('generations')->where('id', $id)->delete())->toBe(1);
 });
+
+test('app_role_can_read_and_write_flags_but_not_delete', function () {
+    $app = DB::connection('pf_app_probe');
+
+    $id = $app->table('app_flags')->insertGetId(['key' => 'paused:dev', 'set_at' => now()]);
+    $app->table('app_flags')->where('id', $id)->update(['cleared_at' => now(), 'cleared_by' => 'system']);
+
+    expect($app->table('app_flags')->where('id', $id)->value('cleared_by'))->toBe('system');
+    expect(fn () => $app->table('app_flags')->where('id', $id)->delete())
+        ->toThrow(function (QueryException $e) {
+            expect($e->getCode())->toBe('42501');
+        });
+});
