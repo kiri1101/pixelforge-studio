@@ -12,9 +12,9 @@ use InvalidArgumentException;
 
 final class TransitionService
 {
-    private const PROTECTED_ATTRIBUTES = [
-        'id', 'user_id', 'status', 'failure_code', 'failure_source',
-        'markup', 'provider_cost_usd', 'charge_usd', 'charge_policy',
+    private const CALLER_ATTRIBUTES = [
+        'attempts', 'resend_count', 'uncertain_cause', 'last_activity_at',
+        'next_check_at', 'sent_at', 'uncertain_attempt',
     ];
 
     private const PROVIDER_EXPIRY_FIELD = 'image_url_expires_at';
@@ -29,13 +29,26 @@ final class TransitionService
             $generation = Generation::query()->lockForUpdate()->findOrFail($generationId);
             $from = $generation->status;
 
-            $this->merge($generation, $r->providerObject);
+            $reported = $r->providerObject['id'] ?? null;
+            $known = $generation->pixelforge_id;
+            $mismatch = $known !== null && $reported !== null && $reported !== $known;
 
-            $reason = $this->refusal($generation, $r);
+            if (! $mismatch) {
+                $this->merge($generation, $r->providerObject);
+            }
+
+            $reason = $mismatch ? 'pixelforge_id_mismatch' : $this->refusal($generation, $r);
             if ($reason !== null) {
                 $generation->save();
                 $generation->wasIgnored = true;
                 AuditLog::evidence('generation.ignored_stale', $this->payload($from, $r) + ['reason' => $reason], $generation->id);
+                if ($mismatch) {
+                    AuditLog::evidence('audit.anomaly', [
+                        'kind' => 'pixelforge_id_mismatch',
+                        'known_pixelforge_id' => $known,
+                        'reported_pixelforge_id' => $reported,
+                    ], $generation->id);
+                }
 
                 return $generation;
             }
@@ -115,8 +128,12 @@ final class TransitionService
             throw new IllegalTransition('Unknown actor.');
         }
 
-        if (array_intersect(array_keys($r->attributes), self::PROTECTED_ATTRIBUTES) !== []) {
-            throw new IllegalTransition('Attributes cannot set status or money columns.');
+        if (array_diff(array_keys($r->attributes), self::CALLER_ATTRIBUTES) !== []) {
+            throw new IllegalTransition('Callers may only set the retry-tracking attributes.');
+        }
+
+        if (array_key_exists('uncertain_attempt', $r->attributes) && $r->attributes['uncertain_attempt'] !== true) {
+            throw new IllegalTransition('Callers may only raise uncertain_attempt.');
         }
     }
 
@@ -218,7 +235,7 @@ final class TransitionService
             return;
         }
 
-        foreach ($this->providerFields($object, $generation->status !== Status::Succeeded) as $column => $value) {
+        foreach ($this->providerFields($object, $generation) as $column => $value) {
             if ($value !== null) {
                 $generation->{$column} = $value;
             }
@@ -229,19 +246,20 @@ final class TransitionService
      * @param  array<string, mixed>  $object
      * @return array<string, mixed>
      */
-    private function providerFields(array $object, bool $moneyInputsOpen): array
+    private function providerFields(array $object, Generation $generation): array
     {
         $error = is_array($object['error'] ?? null) ? $object['error'] : [];
+        $open = $generation->status !== Status::Succeeded;
 
         return [
             'pixelforge_id' => $object['id'] ?? null,
-            'rates' => $moneyInputsOpen ? $this->rates($object['rates'] ?? null) : null,
-            'usage' => $moneyInputsOpen ? $this->usage($object['usage'] ?? null) : null,
+            'rates' => $open ? $this->rates($object['rates'] ?? null) : null,
+            'usage' => $open ? $this->usage($object['usage'] ?? null) : null,
             'image_url' => $object['image_url'] ?? null,
-            'image_url_expires_at' => $this->time($object[self::PROVIDER_EXPIRY_FIELD] ?? null),
+            'image_url_expires_at' => $generation->image_url_expires_at === null ? $this->time($object[self::PROVIDER_EXPIRY_FIELD] ?? null) : null,
             'submitted_at' => $this->time($object['created_at'] ?? null),
             'started_at' => $this->time($object['started_at'] ?? null),
-            'completed_at' => $this->time($object['completed_at'] ?? null),
+            'completed_at' => $open ? $this->time($object['completed_at'] ?? null) : null,
             'provider_error_code' => $error['code'] ?? null,
             'provider_error_message' => $error['message'] ?? null,
         ];

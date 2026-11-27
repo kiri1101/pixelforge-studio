@@ -378,6 +378,26 @@ test('malformed_requests_throw_and_change_nothing', function (Status $from, Tran
     'an attribute setting markup' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['markup' => '0']],
     'an attribute setting the id' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['id' => '0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11']],
     'an attribute setting the user' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['user_id' => 1]],
+    'an attribute setting rates' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['rates' => ['output_tokens' => '40.00']]],
+    'an attribute setting usage' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['usage' => ['output_tokens' => 1]]],
+    'an attribute setting pixelforge_id' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['pixelforge_id' => 'gen_forged']],
+    'an attribute setting image_url' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['image_url' => 'https://img.pixelforge.example/forged.png']],
+    'an attribute setting image_url_expires_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['image_url_expires_at' => '2026-11-27T23:00:00Z']],
+    'an attribute setting submitted_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['submitted_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting started_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['started_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting completed_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['completed_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting provider_error_code' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['provider_error_code' => 'internal_error']],
+    'an attribute setting provider_error_message' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['provider_error_message' => 'forged']],
+    'an attribute setting parked_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['parked_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting unconfirmed_since' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['unconfirmed_since' => '2026-11-27T00:00:00Z']],
+    'an attribute setting cycle_started_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['cycle_started_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting prompt' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['prompt' => 'forged']],
+    'an attribute setting api_key_label' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['api_key_label' => 'prod']],
+    'an attribute setting created_at' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['created_at' => '2026-11-27T00:00:00Z']],
+    'an attribute setting estimate_max_usd' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['estimate_max_usd' => '0']],
+    'an attribute clearing uncertain_attempt' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['uncertain_attempt' => false]],
+    'an attribute setting uncertain_attempt to a truthy non-bool' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['uncertain_attempt' => 1]],
+    'an allowed attribute next to a forbidden one' => [Status::Pending, Transition::T1, Status::Submitting, null, 'system', ['attempts' => 1, 'parked_at' => null]],
 ]);
 
 test('owner_actors_with_any_id_may_use_t9', function (string $actor) {
@@ -700,4 +720,118 @@ test('a_failed_row_without_a_code_never_becomes_succeeded', function () {
     $result = applyTransition($row, Transition::T12, Status::Succeeded, null, succeededObject());
 
     expectIgnored($row, $result, Transition::T12, Status::Succeeded, null, 'not_local_failure');
+});
+
+test('every_allowlisted_attribute_applies', function () {
+    $row = transitionRow(Status::Submitting);
+
+    applyTransition($row, Transition::T6, Status::Unconfirmed, null, null, 'system', [
+        'attempts' => 5,
+        'resend_count' => 2,
+        'uncertain_cause' => 'network',
+        'last_activity_at' => '2026-11-27T10:01:00Z',
+        'next_check_at' => '2026-11-27T10:02:00Z',
+        'sent_at' => '2026-11-27T10:00:30Z',
+        'uncertain_attempt' => true,
+    ]);
+
+    $fresh = Generation::query()->findOrFail($row->id);
+    expect($fresh->attempts)->toBe(5);
+    expect($fresh->resend_count)->toBe(2);
+    expect($fresh->uncertain_cause)->toBe('network');
+    expect($fresh->last_activity_at->toIso8601ZuluString())->toBe('2026-11-27T10:01:00Z');
+    expect($fresh->next_check_at->toIso8601ZuluString())->toBe('2026-11-27T10:02:00Z');
+    expect($fresh->sent_at->toIso8601ZuluString())->toBe('2026-11-27T10:00:30Z');
+    expect($fresh->uncertain_attempt)->toBeTrue();
+});
+
+test('a_different_pixelforge_id_merges_nothing_and_is_recorded', function () {
+    $row = transitionRow(Status::Queued, ['pixelforge_id' => 'gen_known']);
+
+    $result = applyTransition($row, Transition::T10, Status::Succeeded, null, succeededObject(['id' => 'gen_other']));
+
+    $fresh = Generation::query()->findOrFail($row->id);
+    expect($result->wasIgnored)->toBeTrue();
+    expect($fresh->status)->toBe(Status::Queued);
+    expect($fresh->pixelforge_id)->toBe('gen_known');
+    expect($fresh->rates)->toBeNull();
+    expect($fresh->usage)->toBeNull();
+    expect($fresh->image_url)->toBeNull();
+    expect($fresh->submitted_at)->toBeNull();
+    expect($fresh->started_at)->toBeNull();
+    expect($fresh->completed_at)->toBeNull();
+    expect($fresh->charge_usd)->toBeNull();
+    expect(evidenceRows('generation.transition'))->toBe([]);
+    expect(evidenceRows('money.charge'))->toBe([]);
+    expect(evidenceRows('generation.ignored_stale'))->toBe([[
+        'actor' => 'system',
+        'failure_code' => null,
+        'from' => 'queued',
+        'reason' => 'pixelforge_id_mismatch',
+        'to' => 'succeeded',
+        'via' => 'T10',
+    ]]);
+    expect(evidenceRows('audit.anomaly'))->toBe([[
+        'kind' => 'pixelforge_id_mismatch',
+        'known_pixelforge_id' => 'gen_known',
+        'reported_pixelforge_id' => 'gen_other',
+    ]]);
+    expect(DB::table('audit_events')->where('type', 'audit.anomaly')->value('generation_id'))->toBe($row->id);
+});
+
+test('a_mismatched_id_is_refused_even_when_the_status_fits_nothing_else', function () {
+    $row = transitionRow(Status::Succeeded, ['pixelforge_id' => 'gen_known']);
+
+    $result = applyTransition($row, Transition::T11, Status::Succeeded, null, succeededObject(['id' => 'gen_other']));
+
+    expect($result->wasIgnored)->toBeTrue();
+    expect(evidenceRows('generation.ignored_stale')[0]['reason'])->toBe('pixelforge_id_mismatch');
+    expect(evidenceRows('audit.anomaly'))->toHaveCount(1);
+});
+
+test('the_same_pixelforge_id_merges_normally', function () {
+    $row = transitionRow(Status::Queued, ['pixelforge_id' => 'gen_01JDKQ8Z5YTABLE']);
+
+    $result = applyTransition($row, Transition::T10, Status::Succeeded, null, succeededObject());
+
+    expect($result->wasIgnored)->toBeFalse();
+    expect(Generation::query()->findOrFail($row->id)->status)->toBe(Status::Succeeded);
+    expect(evidenceRows('audit.anomaly'))->toBe([]);
+});
+
+test('an_object_without_an_id_merges_on_a_known_row', function () {
+    $row = transitionRow(Status::Queued, ['pixelforge_id' => 'gen_known']);
+
+    applyTransition($row, Transition::T10, Status::Processing, null, ['status' => 'processing', 'started_at' => '2026-11-27T00:00:31Z']);
+
+    $fresh = Generation::query()->findOrFail($row->id);
+    expect($fresh->status)->toBe(Status::Processing);
+    expect($fresh->started_at->toIso8601ZuluString())->toBe('2026-11-27T00:00:31Z');
+    expect(evidenceRows('audit.anomaly'))->toBe([]);
+});
+
+test('completed_at_is_frozen_once_succeeded', function () {
+    $row = transitionRow(Status::Processing);
+    applyTransition($row, Transition::T11, Status::Succeeded, null, succeededObject());
+
+    applyTransition($row, Transition::T11, Status::Succeeded, null, succeededObject(['completed_at' => '2026-11-27T05:00:00Z']));
+
+    expect(Generation::query()->findOrFail($row->id)->completed_at->toIso8601ZuluString())->toBe('2026-11-26T23:59:59Z');
+});
+
+test('a_refreshed_image_url_is_stored_but_the_expiry_stays_as_first_known', function () {
+    $row = transitionRow(Status::Succeeded, [
+        'pixelforge_id' => 'gen_01JDKQ8Z5YTABLE',
+        'image_url' => 'https://img.pixelforge.example/old.png?sig=1',
+        'image_url_expires_at' => '2026-11-27T23:59:59Z',
+    ]);
+
+    applyTransition($row, Transition::T11, Status::Succeeded, null, succeededObject([
+        'image_url' => 'https://img.pixelforge.example/new.png?sig=2',
+        'image_url_expires_at' => '2026-11-28T10:00:00Z',
+    ]));
+
+    $fresh = Generation::query()->findOrFail($row->id);
+    expect($fresh->image_url)->toBe('https://img.pixelforge.example/new.png?sig=2');
+    expect($fresh->image_url_expires_at->toIso8601ZuluString())->toBe('2026-11-27T23:59:59Z');
 });
