@@ -24,7 +24,7 @@ services:
       DB_PORT: "5432"
       DB_DATABASE: pixelforge
       DB_USERNAME: pf_owner
-      DB_PASSWORD: agent-local-only
+      DB_PASSWORD: pf-local-only
       REDIS_HOST: valkey
       REDIS_PORT: "6379"
       HTTPS_PROXY: http://proxy:3128
@@ -73,13 +73,17 @@ services:
   postgres:
     image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
     environment:
-      POSTGRES_USER: pf_owner
-      POSTGRES_PASSWORD: agent-local-only
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${AGENT_PG_SUPERUSER_PASSWORD:?set AGENT_PG_SUPERUSER_PASSWORD in the owner's environment only}
       POSTGRES_DB: pixelforge
       TZ: UTC
       PGTZ: UTC
     volumes:
       - pf-agent-pg:/var/lib/postgresql
+      - type: bind
+        source: ./docker/postgres/init-roles.sql
+        target: /docker-entrypoint-initdb.d/10-init-roles.sql
+        read_only: true
     networks:
       - sbx-internal
 

@@ -1,4 +1,4 @@
-CREATE ROLE pf_owner LOGIN PASSWORD 'pf-local-only';
+CREATE ROLE pf_owner LOGIN CREATEDB PASSWORD 'pf-local-only';
 CREATE ROLE pf_app LOGIN PASSWORD 'pf-local-only';
 
 ALTER ROLE pf_owner SET timezone = 'UTC';

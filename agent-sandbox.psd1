@@ -1,5 +1,5 @@
 @{
     WorkVolume     = 'pf-agent-work'
     OutDir         = 'D:\pixelforge-work\out'
-    ProtectedPaths = @('.devcontainer/', 'compose.agent.yml')
+    ProtectedPaths = @('.devcontainer/', 'compose.agent.yml', 'docker/postgres/init-roles.sql')
 }
