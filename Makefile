@@ -5,7 +5,7 @@ FILTER ?=
 PEST_FILTER := $(if $(FILTER),--filter=$(FILTER),)
 PEST_CLASS := $(if $(CLASS),--class="$(CLASS)",)
 
-.PHONY: up down test test-infra check-logs mutate patches record tunnel check-pf-image
+.PHONY: up down test test-infra check-logs mutate patches record scrub tunnel check-pf-image
 
 up:
 	$(COMPOSE) up -d --build --wait app
@@ -43,7 +43,14 @@ tunnel:
 	$(TUNNEL) up -d tunnel
 
 record:
-	$(TUNNEL) exec -T app php scripts/record.php
+	@if [ -n "$$($(COMPOSE) ps -q app)" ]; then echo "the app service is running and would also answer to the alias app: run make down first"; exit 1; fi
+	mkdir -p storage/recordings
+	$(TUNNEL) up -d --no-deps tunnel
+	$(TUNNEL) run --rm --build --use-aliases -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL -e RECORD_USAGE_QUERY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" --entrypoint php app scripts/record.php; status=$$?; $(TUNNEL) rm -sf tunnel; exit $$status
+
+scrub:
+	mkdir -p tests/Fixtures/pixelforge
+	$(COMPOSE) run --rm --build --no-deps -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
 
 check-pf-image:
 	$(COMPOSE) run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
