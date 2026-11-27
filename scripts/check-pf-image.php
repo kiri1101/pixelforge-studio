@@ -1,10 +1,13 @@
 <?php
 
+namespace Scripts;
+
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Throwable;
 
 require __DIR__.'/../vendor/autoload.php';
 
