@@ -1,0 +1,22 @@
+{
+    "synthetic": true,
+    "status": 401,
+    "headers": {
+        "Content-Type": [
+            "application/json"
+        ],
+        "X-RateLimit-Limit": [
+            "60"
+        ],
+        "X-RateLimit-Remaining": [
+            "42"
+        ]
+    },
+    "body": {
+        "error": {
+            "code": "invalid_api_key",
+            "message": "Synthetic: the API key is not valid."
+        }
+    },
+    "raw_body": "{\"error\":{\"code\":\"invalid_api_key\",\"message\":\"Synthetic: the API key is not valid.\"}}"
+}

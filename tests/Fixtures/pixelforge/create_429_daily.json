@@ -1,0 +1,25 @@
+{
+    "synthetic": true,
+    "status": 429,
+    "headers": {
+        "Content-Type": [
+            "application/json"
+        ],
+        "X-RateLimit-Limit": [
+            "60"
+        ],
+        "X-RateLimit-Remaining": [
+            "42"
+        ],
+        "Retry-After": [
+            "3600"
+        ]
+    },
+    "body": {
+        "error": {
+            "code": "daily_limit_exceeded",
+            "message": "Synthetic: the daily limit has been reached."
+        }
+    },
+    "raw_body": "{\"error\":{\"code\":\"daily_limit_exceeded\",\"message\":\"Synthetic: the daily limit has been reached.\"}}"
+}

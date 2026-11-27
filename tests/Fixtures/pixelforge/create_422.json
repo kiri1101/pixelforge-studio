@@ -1,0 +1,22 @@
+{
+    "synthetic": true,
+    "status": 422,
+    "headers": {
+        "Content-Type": [
+            "application/json"
+        ],
+        "X-RateLimit-Limit": [
+            "60"
+        ],
+        "X-RateLimit-Remaining": [
+            "42"
+        ]
+    },
+    "body": {
+        "error": {
+            "code": "validation_failed",
+            "message": "Synthetic: unknown parameter."
+        }
+    },
+    "raw_body": "{\"error\":{\"code\":\"validation_failed\",\"message\":\"Synthetic: unknown parameter.\"}}"
+}

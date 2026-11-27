@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Audit\BindingSummary;
 use App\Audit\OperationalLogger;
 use App\Audit\Redactor;
+use App\Pixelforge\FakeTransport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
@@ -19,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(FakeTransport::class);
+
         $this->app->singleton(OperationalLogger::class, fn (): OperationalLogger => new OperationalLogger(
             new Redactor,
             function (string $line): void {
