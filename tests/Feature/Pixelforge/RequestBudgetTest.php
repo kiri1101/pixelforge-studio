@@ -88,6 +88,42 @@ test('waiting_time_rounds_up_to_whole_seconds', function () {
     expect($this->budget->secondsUntilAvailable('dev'))->toBe(1);
 });
 
+test('reserve_refusals_report_the_wait_for_the_purpose_threshold', function () {
+    $this->budget->record('dev', ($this->reply)(60, null));
+    ($this->take)('dev', 'reconcile', 30);
+    CarbonImmutable::setTestNow('2026-11-27T12:00:10Z');
+    ($this->take)('dev', 'reconcile', 25);
+
+    expect($this->budget->acquire('dev', 'submit'))->toBeFalse();
+    expect($this->budget->secondsUntilAvailable('dev', 'submit'))->toBe(50);
+    expect($this->budget->secondsUntilAvailable('dev'))->toBe(0);
+    expect($this->budget->secondsUntilAvailable('dev', 'reconcile'))->toBe(0);
+
+    CarbonImmutable::setTestNow('2026-11-27T12:01:01Z');
+    expect($this->budget->secondsUntilAvailable('dev', 'submit'))->toBe(0);
+    expect($this->budget->acquire('dev', 'submit'))->toBeTrue();
+});
+
+test('image_refusals_wait_for_the_entry_that_frees_the_reserve', function () {
+    $this->budget->record('dev', ($this->reply)(60, null));
+    ($this->take)('dev', 'reconcile', 1);
+    CarbonImmutable::setTestNow('2026-11-27T12:00:05Z');
+    ($this->take)('dev', 'reconcile', 1);
+    CarbonImmutable::setTestNow('2026-11-27T12:00:10Z');
+    ($this->take)('dev', 'reconcile', 49);
+
+    expect($this->budget->acquire('dev', 'image'))->toBeFalse();
+    expect($this->budget->secondsUntilAvailable('dev', 'image'))->toBe(55);
+    expect($this->budget->secondsUntilAvailable('dev', 'submit'))->toBe(0);
+});
+
+test('without_a_purpose_one_remaining_call_means_available_now', function () {
+    $this->budget->record('dev', ($this->reply)(60, null));
+    ($this->take)('dev', 'reconcile', 59);
+
+    expect($this->budget->secondsUntilAvailable('dev'))->toBe(0);
+});
+
 test('header_remaining_of_zero_waits_for_the_window', function () {
     $this->budget->record('dev', ($this->reply)(60, 0));
 

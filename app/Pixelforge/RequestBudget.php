@@ -15,13 +15,15 @@ final class RequestBudget
 local log = KEYS[1]
 local st = KEYS[2]
 local now = tonumber(ARGV[1])
+local threshold = tonumber(ARGV[2])
 redis.call('ZREMRANGEBYSCORE', log, '-inf', now - 60000)
 local cap = tonumber(redis.call('HGET', st, 'limit')) or 10
 local count = redis.call('ZCARD', log)
 local remaining = cap - count
 local wait = 0
-if remaining <= 0 then
-  local oldest = redis.call('ZRANGE', log, count - cap, count - cap, 'WITHSCORES')
+if remaining <= threshold then
+  local index = count - cap + threshold
+  local oldest = redis.call('ZRANGE', log, index, index, 'WITHSCORES')
   wait = 60000
   if oldest[2] then
     wait = tonumber(oldest[2]) + 60000 - now
@@ -34,7 +36,7 @@ if header and headerAt and now - headerAt < 60000 then
   if adjusted < remaining then
     remaining = adjusted
   end
-  if adjusted <= 0 then
+  if adjusted <= threshold then
     wait = math.max(wait, headerAt + 60000 - now)
   end
 end
@@ -47,7 +49,7 @@ LUA;
 
     private const ACQUIRE = self::STATE.<<<'LUA'
 
-if remaining > tonumber(ARGV[2]) then
+if remaining > threshold then
   local seq = redis.call('HINCRBY', st, 'seq', 1)
   redis.call('ZADD', log, now, seq)
   redis.call('HINCRBY', st, 'since', 1)
@@ -59,7 +61,7 @@ LUA;
 
     private const AVAILABILITY = self::STATE.<<<'LUA'
 
-if remaining > 0 then
+if remaining > threshold then
   return 0
 end
 return wait
@@ -67,11 +69,7 @@ LUA;
 
     public function acquire(string $label, string $purpose): bool
     {
-        if (! array_key_exists($purpose, self::PURPOSES)) {
-            throw new InvalidArgumentException("Unknown budget purpose [{$purpose}].");
-        }
-
-        return $this->connection()->command('eval', [self::ACQUIRE, [$this->key($label, 'log'), $this->key($label, 'state'), $this->nowMs(), self::PURPOSES[$purpose]], 2]) === 1;
+        return $this->connection()->command('eval', [self::ACQUIRE, [$this->key($label, 'log'), $this->key($label, 'state'), $this->nowMs(), $this->threshold($purpose)], 2]) === 1;
     }
 
     public function record(string $label, ProviderResponse $response): void
@@ -98,11 +96,18 @@ LUA;
         }
     }
 
-    public function secondsUntilAvailable(string $label): int
+    public function secondsUntilAvailable(string $label, ?string $purpose = null): int
     {
-        $waitMs = (int) $this->connection()->command('eval', [self::AVAILABILITY, [$this->key($label, 'log'), $this->key($label, 'state'), $this->nowMs()], 2]);
+        $threshold = $purpose === null ? 0 : $this->threshold($purpose);
+
+        $waitMs = (int) $this->connection()->command('eval', [self::AVAILABILITY, [$this->key($label, 'log'), $this->key($label, 'state'), $this->nowMs(), $threshold], 2]);
 
         return intdiv($waitMs + 999, 1000);
+    }
+
+    private function threshold(string $purpose): int
+    {
+        return self::PURPOSES[$purpose] ?? throw new InvalidArgumentException("Unknown budget purpose [{$purpose}].");
     }
 
     private function connection(): Connection

@@ -6,6 +6,7 @@ use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\ProviderResponse;
 use App\Pixelforge\RequestBudget;
 use App\Pixelforge\ResponseKind;
+use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Client\Request;
@@ -221,6 +222,7 @@ test('the_response_headers_feed_the_budget', function () {
 });
 
 test('create_is_refused_without_a_call_when_the_budget_is_spent', function () {
+    CarbonImmutable::setTestNow('2026-11-27T12:00:00Z');
     Http::fake(['*' => ($this->accepted)()]);
     $budget = new RequestBudget;
     $budget->record('dev', new ProviderResponse(ResponseKind::Found, 200, null, null, 60, 5, false));
@@ -231,6 +233,7 @@ test('create_is_refused_without_a_call_when_the_budget_is_spent', function () {
     } catch (BudgetRefused $e) {
         expect($e->label)->toBe('dev');
         expect($e->purpose)->toBe('submit');
+        expect($e->retryAfterSeconds)->toBe(60);
     }
 
     Http::assertNothingSent();
@@ -290,4 +293,8 @@ test('response_evidence_records_every_budget_header', function () {
     $response = sorted(DB::table('audit_events')->where('type', 'provider.response')->value('payload'));
     expect($response['headers'])->toBe(['ratelimit_limit' => 30, 'ratelimit_remaining' => 4, 'replayed' => false, 'retry_after' => 7]);
     expect($response['kind'])->toBe('temporary_refusal');
+});
+
+afterEach(function () {
+    CarbonImmutable::setTestNow();
 });

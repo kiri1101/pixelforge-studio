@@ -68,7 +68,7 @@ final class PixelforgeClient
         }
 
         if (! $this->budget->acquire($label, $purpose)) {
-            throw new BudgetRefused($label, $purpose, $this->budget->secondsUntilAvailable($label));
+            throw new BudgetRefused($label, $purpose, $this->budget->secondsUntilAvailable($label, $purpose));
         }
 
         DB::transaction(fn () => AuditLog::evidence('provider.request', [
