@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -u
+
+if [ $# -lt 2 ]; then
+  echo "usage: review-gate.sh <patch-dir> <report-file-or-dir>..." >&2
+  exit 2
+fi
+
+patches="$1"; shift
+reports=("$@")
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+exec 3>&1 1> >(tee "$out" >&3)
+
+section() { printf '\n== %s\n' "$1"; }
+hit() { printf '  [%s] %s\n' "$1" "$2"; }
+
+report_files() {
+  for r in "${reports[@]}"; do
+    if [ -d "$r" ]; then find "$r" -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \); else echo "$r"; fi
+  done | sort -u
+}
+
+section "1. Self-reported deviations, breaches and corrections (raise every one)"
+while IFS= read -r f; do
+  grep -n -iE "deviation|broke rule|rule [1-6] (was )?broken|breach|can.t be undone|after the code|was wrong|correction:|corrected from|from the (regex|implementation|code)('s)? (definition|output|format)|not recorded|wasn.t recorded|by hand|instrumented|skipped|not run here|couldn.t run" "$f" 2>/dev/null \
+    | while IFS= read -r line; do hit RAISE "$(basename "$f"):${line:0:220}"; done
+done < <(report_files)
+
+section "2. RED evidence that can't prove behaviour (rule 3, INC-12)"
+while IFS= read -r f; do
+  grep -n -A3 -E "\bRED\b" "$f" 2>/dev/null | grep -iE "No class, trait or method named|has been found|Class \"?[A-Za-z\\\\]+\"? not found|Call to undefined (method|function)|connection refused|Failed to connect|Could not connect" \
+    | while IFS= read -r line; do hit HOLLOW-RED "$(basename "$f"):${line:0:220}"; done
+done < <(report_files)
+
+section "3. Patches: authors, protected paths, comments, directives, floats"
+owner_email="$(git config user.email)"
+for p in "$patches"/*.patch; do
+  [ -e "$p" ] || continue
+  name="$(basename "$p")"
+  grep -E '^From: ' "$p" | grep -vF "<$owner_email>" | while IFS= read -r l; do hit AUTHOR "$name: $l"; done
+  grep -E '^(\+\+\+|---) [ab]/(\.agent-sandbox/|agent-sandbox\.|\.github/|\.devcontainer/|compose\.agent\.yml|docker/postgres/init-roles\.sql|docs/versions\.md|docs/incidents/|scripts/owner/|\.git/)' "$p" \
+    | while IFS= read -r l; do hit PROTECTED "$name: $l"; done
+  comments="$(awk '/^\+\+\+ b\//{f=substr($2,3)} /^\+[^+]/{print f"\t"$0}' "$p" | grep -E '\.(php|ts|vue|js|sh)	' \
+    | grep -P '\t\+\s*(//|#(?!\[|!)|/\*(?!\*))')"
+  if [ -n "$comments" ]; then
+    if printf '%s\n' "${REVIEW_GATE_UPSTREAM:-}" | tr ',' '\n' | grep -qxF "$name"; then
+      printf '  [info] %s: %d comment lines in upstream code named in REVIEW_GATE_UPSTREAM (not agent-authored)\n' "$name" "$(printf '%s\n' "$comments" | grep -c .)"
+    else
+      printf '%s\n' "$comments" | while IFS= read -r l; do hit COMMENT "$name: ${l:0:200}"; done
+    fi
+  fi
+  grep -E '^\+' "$p" | grep -E 'phpstan-ignore|eslint-disable|oxlint-disable|@ts-ignore|@ts-expect-error|->skip\(|->todo\(|check=skip|hadolint ignore|@infection-ignore' \
+    | while IFS= read -r l; do hit DIRECTIVE "$name: ${l:0:200}"; done
+  awk '/^\+\+\+ b\//{f=substr($2,3)} /^\+[^+]/{print f"\t"$0}' "$p" | grep -E '^app/' | grep -E '\(float\)|floatval\(|\bround\(|number_format\(|decimal:[0-9]' \
+    | while IFS= read -r l; do hit MONEY "$name: ${l:0:200}"; done
+done
+
+section "4. Test-first order visible in the patches (rule 3, INC-12 G2)"
+for p in "$patches"/*.patch; do
+  [ -e "$p" ] || continue
+  name="$(basename "$p")"
+  impl=$(grep -cE '^\+\+\+ b/(app|scripts|database)/' "$p")
+  tests=$(grep -cE '^\+\+\+ b/tests/' "$p")
+  if [ "$impl" -gt 0 ] && [ "$tests" -gt 0 ]; then
+    hit ORDER "$name: implementation and tests in one commit; the failing-tests-first commit isn't visible"
+  fi
+done
+
+exec 1>&3
+sleep 0.2
+findings=$(grep -c '^  \[' "$out")
+printf '\n== %d finding(s). Every one is raised to the owner with a ruling before any code review.\n' "$findings"
+[ "$findings" -eq 0 ]
