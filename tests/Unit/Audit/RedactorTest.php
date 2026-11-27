@@ -5,7 +5,7 @@ use App\Audit\Redactor;
 covers(Redactor::class);
 
 test('removes_every_secret_key_at_any_depth', function () {
-    $keys = ['authorization', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key'];
+    $keys = ['authorization', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key', 'two_factor_recovery_codes', 'remember_token', 'password_confirmation', 'current_password', 'webhook_secret'];
     $input = ['keep' => 'visible', 'count' => 3, 'flag' => true, 'ratio' => 1.5, 'nothing' => null];
     $expected = $input;
     foreach ($keys as $i => $key) {

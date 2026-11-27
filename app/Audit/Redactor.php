@@ -60,6 +60,6 @@ final class Redactor
      */
     private static function removedKeys(): array
     {
-        return ['authorization', 'cookie', 'set-cookie', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key'];
+        return ['authorization', 'cookie', 'set-cookie', 'api_key', 'secret', 'token', 'password', 'invite', 'two_factor_secret', 'app_key', 'two_factor_recovery_codes', 'remember_token', 'password_confirmation', 'current_password', 'webhook_secret'];
     }
 }
