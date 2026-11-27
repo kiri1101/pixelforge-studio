@@ -1,12 +1,14 @@
 # Version manifest: Pixelforge Studio (Task 1)
 
+- **This file is the canonical manifest** (owner decision OQ-B4, 27 Nov). It lives in the project repository and is a `ProtectedPath`: the agent proposes changes in its ledger, and the owner commits them. The planning folder's copy was replaced by a pointer.
 - Resolved 2026-11-26 from official sources (see `docs/facts.md`).
 - **Cooldown:** 14 days, unless the release is the earliest fix for an advisory affecting the version we'd otherwise use.
 - **Digests:** the pins are **multi-arch index digests** from the Docker Hub API (1b, 26 Nov):
   - `php:8.5.13-fpm-trixie` `sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9` (rebuilt 26 Nov);
   - `postgres:18.7` `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b`;
   - `valkey/valkey:8.1.12` `sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7`;
-  - `node:26.13.1-trixie` `sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996`.
+  - `node:26.13.1-trixie` `sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996`;
+  - `cloudflare/cloudflared:2026.11.0` `sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344` (read 27 Nov with `docker buildx imagetools inspect`, for INC-7).
 - **Rebuilds:** official images are rebuilt for base-OS security updates without changing the version tag, so a digest moves. The per-arch digests listed in the table below were read on 26 Nov and are superseded by these index digests.
 
 | Component | Exact version | Released | Cooldown status | Digest or source |
@@ -39,7 +41,20 @@
 | alpine (sync helper only) | `alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf` | 8 Nov 2026 | OK (18 days) | Docker Hub API |
 | cloudflared (owner's tunnel) | 2026.11.0 (12 Nov), the newest ≥ 14 days old | 12 Nov 2026 | OK | github.com/cloudflare/cloudflared |
 | Pest, Guzzle, Tailwind, reka-ui, other transitive packages | the lock-file versions, each ≥ 14 days old unless fixing an advisory | — | checked by `composer audit` and `npm audit` in CI | lock files |
+| brianium/paratest (Pest's parallel runner) | **7.27.5**, pinned exactly in `require-dev` (owner decision OQ-B1, 27 Nov) | 29 Oct 2026 | OK. **Pinned below what Composer resolves:** 7.28.0 changes `SuiteLoader::$tests` to a list of lists, which crashes Pest 5.3.5's `--parallel` with a `TypeError`. Claude verified that 7.27.5 changes only this package and passes 115/115 with `--parallel`. Remove the pin once a Pest release supports 7.28 | packagist |
 | GitHub Actions | each pinned by commit SHA (no third-party scanner Action) | — | recorded in Task 18 | — |
+
+**Forced transitive exceptions** (owner decision OQ-A1, 27 Nov): these fix no advisory of their own. A parent package that is itself an advisory exception requires them, and pinning that parent older would reintroduce the vulnerability. Each one passes 14 days by the date shown; re-check then.
+| Package | Version | Released | Forced by | Runs where | Cooldown passed |
+|---|---|---|---|---|---|
+| symfony/http-foundation | 8.1.12 | 24 Nov 2026 | symfony/http-kernel 8.1.12 (`^8.1.12`; advisory PKSA-k1tg-4k6j-w4xf blocks 8.1.11) | **production server.** Read its 8.1.11 → 8.1.12 diff before Batch F | 8 Dec |
+| @babel/types, @babel/helper-string-parser | 7.29.15 | 20 Nov 2026 | @babel/parser / @vue/compiler-sfc `^7.29.15` (vue 3.5.46, GHSA-4vq7) | build only | 4 Dec |
+| csstype | 3.2.4 | 17 Nov 2026 | @vue/runtime-dom `^3.2.4` | types only | 1 Dec |
+| source-map-js | 1.2.4 | 19 Nov 2026 | @tailwindcss/node 4.3.5 (exact) | build only | 3 Dec |
+| @tanstack/virtual-core | 3.19.13 | 22 Nov 2026 | @tanstack/vue-virtual 3.13.54 (exact, via reka-ui) | **browser bundle** if a virtualized reka-ui component is used | 6 Dec |
+| vscode-jsonrpc, vscode-languageserver-types | 10.0.2, 3.18.6 | 26 Nov, 20 Nov 2026 | vscode-languageserver-protocol 3.18.7 (exact, via @volar / vue-tsc) | type-checking only | 10 Dec |
+
+The other Batch A exceptions (symfony/http-kernel, mailer, routing and serializer 8.1.12; web-auth/webauthn-lib 5.3.13) each fix an advisory. They're listed with their advisories in the Batch A report (`/out/ledger/batch-A-task-2-report.md`), and the agent copies them into this table's format in Batch B.
 
 **Notes**
 - **Two pins use the cooldown's fallback rule** (the starter kit commit and Grype): we take the newest version older than 14 days, recorded when Task 2 runs.
