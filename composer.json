@@ -11,7 +11,6 @@
     "require": {
         "php": "^8.3",
         "inertiajs/inertia-laravel": "3.7.0",
-        "laravel/chisel": "^0.1.0",
         "laravel/fortify": "1.44.0",
         "laravel/framework": "13.44.1",
         "laravel/tinker": "^3.0",
@@ -95,11 +94,7 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": [],
-            "installer": {
-                "post-create-project": [
-                ]
-            }
+            "dont-discover": []
         }
     },
     "config": {
