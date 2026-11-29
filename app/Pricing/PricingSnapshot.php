@@ -20,6 +20,6 @@ final class PricingSnapshot extends Model
 
     protected $casts = [
         'fetched_at' => 'immutable_datetime',
-        'body' => 'array',
+        'body' => NumberPreservingJsonCast::class,
     ];
 }

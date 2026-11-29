@@ -64,18 +64,21 @@ final class Estimator
      */
     private function read(array $pricingBody): array
     {
+        $sizes = ['1024x1024' => 0, '1536x1024' => 0, '1024x1536' => 0];
+        $window = ['min' => 0, 'max' => 0];
+
         return [
             'rates' => [
-                'input_text_tokens' => Decimal::of($pricingBody['rates']['input_text_tokens']),
-                'input_image_tokens' => Decimal::of($pricingBody['rates']['input_image_tokens']),
-                'output_tokens' => Decimal::of($pricingBody['rates']['output_tokens']),
-                'reasoning_tokens' => Decimal::of($pricingBody['rates']['reasoning_tokens']),
+                'input_text_tokens' => BigDecimal::zero(),
+                'input_image_tokens' => BigDecimal::zero(),
+                'output_tokens' => BigDecimal::zero(),
+                'reasoning_tokens' => BigDecimal::zero(),
             ],
-            'charactersPerToken' => $pricingBody['characters_per_text_token'],
-            'variance' => Decimal::of($pricingBody['text_token_variance']),
-            'imageTokensPerReference' => $pricingBody['image_tokens_per_reference'],
-            'output' => $pricingBody['output_tokens'],
-            'reasoning' => $pricingBody['reasoning_tokens'],
+            'charactersPerToken' => 1,
+            'variance' => BigDecimal::zero(),
+            'imageTokensPerReference' => 0,
+            'output' => ['low' => $sizes, 'medium' => $sizes, 'high' => $sizes],
+            'reasoning' => ['low' => $window, 'medium' => $window, 'high' => $window],
         ];
     }
 
