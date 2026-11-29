@@ -2,6 +2,8 @@
 
 namespace Tests\Support;
 
+use App\Pixelforge\NumberPreservingJson;
+
 final class PricingBody
 {
     /**
@@ -16,19 +18,36 @@ final class PricingBody
                 'output_tokens' => '40.00',
                 'reasoning_tokens' => '12.50',
             ],
-            'characters_per_text_token' => 4,
-            'text_token_variance' => '0.15',
-            'image_tokens_per_reference' => 765,
-            'output_tokens' => [
-                'low' => ['1024x1024' => 280, '1536x1024' => 420, '1024x1536' => 420],
-                'medium' => ['1024x1024' => 1100, '1536x1024' => 1650, '1024x1536' => 1650],
-                'high' => ['1024x1024' => 4300, '1536x1024' => 6450, '1024x1536' => 6450],
-            ],
-            'reasoning_tokens' => [
-                'low' => ['min' => 0, 'max' => 500],
-                'medium' => ['min' => 200, 'max' => 2000],
-                'high' => ['min' => 1000, 'max' => 8000],
+            'tokens' => [
+                'characters_per_text_token' => 4,
+                'text_token_variance' => '0.15',
+                'per_reference_image' => 765,
+                'output' => [
+                    'low' => ['1024x1024' => 280, '1536x1024' => 420, '1024x1536' => 420],
+                    'medium' => ['1024x1024' => 1100, '1536x1024' => 1650, '1024x1536' => 1650],
+                    'high' => ['1024x1024' => 4300, '1536x1024' => 6450, '1024x1536' => 6450],
+                ],
+                'reasoning' => [
+                    'low' => ['min' => 0, 'max' => 500],
+                    'medium' => ['min' => 200, 'max' => 2000],
+                    'high' => ['min' => 1000, 'max' => 8000],
+                ],
             ],
         ];
+    }
+
+    public static function recordedRawBody(): string
+    {
+        $recording = json_decode((string) file_get_contents(__DIR__.'/../Fixtures/pixelforge/pricing.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        return $recording['raw_body'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function recorded(): array
+    {
+        return NumberPreservingJson::decode(self::recordedRawBody()) ?? [];
     }
 }

@@ -36,7 +36,7 @@ test('dropdown_option_maximums', function (string $quality, string $expected) {
 
 test('rejects_float_variance', function () {
     $body = PricingBody::make();
-    $body['text_token_variance'] = 0.15;
+    $body['tokens']['text_token_variance'] = 0.15;
 
     (new Estimator)->tokenBounds('abcd', $body);
 })->throws(InvalidArgumentException::class);
@@ -50,7 +50,7 @@ test('rejects_float_rates_in_pricing_body', function () {
 
 test('rejects_negative_reference_count', function (int $count) {
     $body = PricingBody::make();
-    $body['image_tokens_per_reference'] = 0;
+    $body['tokens']['per_reference_image'] = 0;
 
     (new Estimator)->estimate('abcd', '1536x1024', 'high', $count, $body, BigDecimal::of('1.25'));
 })->with([-1, -2])->throws(InvalidArgumentException::class);
@@ -68,3 +68,54 @@ test('zero_references_add_no_image_tokens', function () {
 
     expect($max->isEqualTo(BigDecimal::of('0.44756875')))->toBeTrue();
 });
+
+test('reads_the_recorded_pricing_body', function () {
+    $max = (new Estimator)->estimate(str_repeat('a', 400), '1536x1024', 'high', 2, PricingBody::recorded(), BigDecimal::of('1.25'))->max;
+
+    expect($max->isEqualTo(BigDecimal::of('0.46734375')))->toBeTrue();
+});
+
+test('reads_every_value_from_the_body_not_constants', function () {
+    $body = PricingBody::make();
+    $body['tokens']['characters_per_text_token'] = 3;
+    $body['tokens']['text_token_variance'] = '0.2';
+    $body['tokens']['per_reference_image'] = 700;
+    $body['tokens']['output']['high']['1536x1024'] = 6000;
+    $body['tokens']['reasoning']['high']['max'] = 7000;
+
+    $max = (new Estimator)->estimate(str_repeat('a', 400), '1536x1024', 'high', 2, $body, BigDecimal::of('1.25'))->max;
+
+    expect($max->isEqualTo(BigDecimal::of('0.42788125')))->toBeTrue();
+});
+
+test('variance_as_a_float_is_rejected', function () {
+    $body = PricingBody::recorded();
+    $body['tokens']['text_token_variance'] = 0.15;
+
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
+})->throws(InvalidArgumentException::class);
+
+test('missing_or_non_integer_token_counts_are_rejected', function (string $path, mixed $value) {
+    $body = PricingBody::make();
+
+    if ($value === '__missing__') {
+        unset($body['tokens'][$path]);
+    } else {
+        $body['tokens'][$path] = $value;
+    }
+
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
+})->with([
+    'missing per_reference_image' => ['per_reference_image', '__missing__'],
+    'string per_reference_image' => ['per_reference_image', '765'],
+    'float per_reference_image' => ['per_reference_image', 765.0],
+    'missing characters_per_text_token' => ['characters_per_text_token', '__missing__'],
+    'string characters_per_text_token' => ['characters_per_text_token', '4'],
+])->throws(InvalidArgumentException::class);
+
+test('missing_tokens_section_is_rejected', function () {
+    $body = PricingBody::make();
+    unset($body['tokens']);
+
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
+})->throws(InvalidArgumentException::class);
