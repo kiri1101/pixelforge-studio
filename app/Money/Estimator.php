@@ -64,22 +64,94 @@ final class Estimator
      */
     private function read(array $pricingBody): array
     {
-        $sizes = ['1024x1024' => 0, '1536x1024' => 0, '1024x1536' => 0];
-        $window = ['min' => 0, 'max' => 0];
+        $tokens = $pricingBody['tokens'] ?? null;
+        $rates = $pricingBody['rates'] ?? null;
+
+        if (! is_array($tokens) || ! is_array($rates)) {
+            throw new InvalidArgumentException('Pricing body is missing rates or tokens.');
+        }
+
+        $charactersPerToken = $this->count($tokens, 'characters_per_text_token');
+
+        if ($charactersPerToken < 1) {
+            throw new InvalidArgumentException('characters_per_text_token must be positive.');
+        }
+
+        $rate = static function (string $name) use ($rates): BigDecimal {
+            if (! isset($rates[$name])) {
+                throw new InvalidArgumentException("Missing rate {$name}.");
+            }
+
+            return Decimal::of($rates[$name]);
+        };
+
+        if (! isset($tokens['text_token_variance'])) {
+            throw new InvalidArgumentException('Missing text_token_variance.');
+        }
 
         return [
             'rates' => [
-                'input_text_tokens' => BigDecimal::zero(),
-                'input_image_tokens' => BigDecimal::zero(),
-                'output_tokens' => BigDecimal::zero(),
-                'reasoning_tokens' => BigDecimal::zero(),
+                'input_text_tokens' => $rate('input_text_tokens'),
+                'input_image_tokens' => $rate('input_image_tokens'),
+                'output_tokens' => $rate('output_tokens'),
+                'reasoning_tokens' => $rate('reasoning_tokens'),
             ],
-            'charactersPerToken' => 1,
-            'variance' => BigDecimal::zero(),
-            'imageTokensPerReference' => 0,
-            'output' => ['low' => $sizes, 'medium' => $sizes, 'high' => $sizes],
-            'reasoning' => ['low' => $window, 'medium' => $window, 'high' => $window],
+            'charactersPerToken' => $charactersPerToken,
+            'variance' => Decimal::of($tokens['text_token_variance']),
+            'imageTokensPerReference' => $this->count($tokens, 'per_reference_image'),
+            'output' => $this->table($tokens, 'output'),
+            'reasoning' => $this->windows($tokens),
         ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $source
+     */
+    private function count(array $source, int|string $key): int
+    {
+        $value = $source[$key] ?? null;
+
+        if (! is_int($value) || $value < 0) {
+            throw new InvalidArgumentException("{$key} must be a non-negative integer.");
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $tokens
+     * @return array<string, array<string, int>>
+     */
+    private function table(array $tokens, string $key): array
+    {
+        $table = [];
+
+        foreach (is_array($tokens[$key] ?? null) ? $tokens[$key] : [] as $quality => $sizes) {
+            foreach (is_array($sizes) ? $sizes : [] as $size => $count) {
+                $table[$quality][$size] = $this->count([$size => $count], $size);
+            }
+        }
+
+        return $table;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $tokens
+     * @return array<string, array{min: int, max: int}>
+     */
+    private function windows(array $tokens): array
+    {
+        $windows = [];
+
+        foreach (is_array($tokens['reasoning'] ?? null) ? $tokens['reasoning'] : [] as $quality => $window) {
+            $window = is_array($window) ? $window : [];
+            $windows[$quality] = [
+                'min' => $this->count($window, 'min'),
+                'max' => $this->count($window, 'max'),
+            ];
+        }
+
+        return $windows;
     }
 
     /**

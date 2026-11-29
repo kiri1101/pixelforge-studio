@@ -2,6 +2,7 @@
 
 namespace App\Pricing;
 
+use App\Pixelforge\NumberPreservingJson;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,9 +17,7 @@ final class NumberPreservingJsonCast implements CastsAttributes
             return null;
         }
 
-        $decoded = json_decode($value, true);
-
-        return is_array($decoded) ? $decoded : null;
+        return NumberPreservingJson::decode($value);
     }
 
     public function set(Model $model, string $key, mixed $value, array $attributes): ?string
