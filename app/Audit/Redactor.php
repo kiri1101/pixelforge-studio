@@ -41,7 +41,11 @@ final class Redactor
             return $this->stripUrl($value);
         }
 
-        return $value;
+        return preg_replace_callback(
+            '#https?://[^\s"\'`<>]+#i',
+            fn (array $m) => $this->stripUrl($m[0]),
+            $value,
+        );
     }
 
     private function stripUrl(string $url): string
