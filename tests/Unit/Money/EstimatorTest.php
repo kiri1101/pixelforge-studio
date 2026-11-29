@@ -49,7 +49,10 @@ test('rejects_float_rates_in_pricing_body', function () {
 })->throws(InvalidArgumentException::class);
 
 test('rejects_negative_reference_count', function (int $count) {
-    (new Estimator)->estimate('abcd', '1536x1024', 'high', $count, PricingBody::make(), BigDecimal::of('1.25'));
+    $body = PricingBody::make();
+    $body['image_tokens_per_reference'] = 0;
+
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', $count, $body, BigDecimal::of('1.25'));
 })->with([-1, -2])->throws(InvalidArgumentException::class);
 
 test('rejects_unknown_size_and_quality', function (string $size, string $quality) {
