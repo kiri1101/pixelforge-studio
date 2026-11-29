@@ -95,3 +95,7 @@ test('no_recorded_fixture_url_keeps_a_query_after_redaction', function () {
         }
     }
 });
+
+test('image_url_key_is_matched_case_insensitively_for_unparseable_values', function () {
+    expect((new Redactor)->redact(['outer' => ['IMAGE_URL' => 'not a url?sig=1']]))->toBe(['outer' => ['IMAGE_URL' => '[redacted]']]);
+});
