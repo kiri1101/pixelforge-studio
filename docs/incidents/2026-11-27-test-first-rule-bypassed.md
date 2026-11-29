@@ -30,7 +30,7 @@ The point of watching it fail: a test that has never failed against missing or w
 - **The owner's review (Claude) had no step that lists every rule breach and deviation from the handoff first, before looking at code.**
 - **Unknown:** why the Task 8 implementer skipped test-first. The agent's report says only "in practice". Action G5 asks for the reason.
 
-## Resolution (proposed; G3 needs the owner's decision)
+## Resolution (G3 decided by the owner on 2026-11-29: any rule breach stops the batch)
 - **G1, retroactive proof (agent, Batch D opening).** For every critical test in Tasks 7 and 8 (`PixelforgeClient`, `RequestBudget`, `Dispatcher`, `AppFlags`):
   - keep the class; break **the specific behaviour the test names** (wrong value, removed branch, removed check);
   - run that test and record its failing assertion in the ledger; revert.
@@ -52,7 +52,7 @@ The point of watching it fail: a test that has never failed against missing or w
 |---|---|---|---|
 | G1 | Retroactive per-test RED for Tasks 7 and 8's critical tests (recorded), plus rewrites where needed | Agent (Batch D opening) | open |
 | G2 | Handoff rule 3: valid RED, stub first, separate `test:` commit before `feat:` | Claude | done 2026-11-27 |
-| G3 | Stop-and-ask on any breach of rules 1–6 | Owner (decision), then Claude (handoff) | open |
+| G3 | Stop-and-ask on any rule breach | Owner (decided 2026-11-29: "yes, stop the batch on any rule breach"), then Claude (handoff rule 11) | done |
 | G4 | Owner's review opens with every deviation and rule breach raised explicitly | Claude | adopted 2026-11-27 |
 | G5 | Find out why the Task 8 implementer wrote code first (its prompt and transcript), and fix the cause | Agent | open |
 | G6 | Add this record to `docs/incidents/README.md`, and commit it with INC-11 after Batch C is applied | Claude | open |
