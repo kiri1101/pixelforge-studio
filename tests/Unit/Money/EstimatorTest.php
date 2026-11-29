@@ -119,3 +119,33 @@ test('missing_tokens_section_is_rejected', function () {
 
     (new Estimator)->estimate('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
 })->throws(InvalidArgumentException::class);
+
+test('rejects_zero_characters_per_text_token', function () {
+    $body = PricingBody::make();
+    $body['tokens']['characters_per_text_token'] = 0;
+
+    (new Estimator)->tokenBounds('abcd', $body);
+})->throws(InvalidArgumentException::class);
+
+test('accepts_one_character_per_text_token', function () {
+    $body = PricingBody::make();
+    $body['tokens']['characters_per_text_token'] = 1;
+
+    expect((new Estimator)->tokenBounds('abcd', $body))->toBe(['min' => 3, 'max' => 5]);
+});
+
+test('rejects_negative_token_counts', function () {
+    $body = PricingBody::make();
+    $body['tokens']['per_reference_image'] = -1;
+
+    (new Estimator)->estimate('abcd', '1536x1024', 'high', 0, $body, BigDecimal::of('1.25'));
+})->throws(InvalidArgumentException::class);
+
+test('accepts_zero_image_tokens_per_reference', function () {
+    $body = PricingBody::make();
+    $body['tokens']['per_reference_image'] = 0;
+
+    $max = (new Estimator)->estimate(str_repeat('a', 400), '1536x1024', 'high', 2, $body, BigDecimal::of('1.25'))->max;
+
+    expect($max->isEqualTo(BigDecimal::of('0.44821875')))->toBeTrue();
+});
