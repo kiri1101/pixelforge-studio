@@ -1,6 +1,7 @@
 <?php
 
 use App\Audit\Redactor;
+use App\Pixelforge\NumberPreservingJson;
 
 covers(Redactor::class);
 
@@ -26,7 +27,7 @@ test('strips_signature_from_signed_image_url', function () {
 
     expect($out['image_url'])->toBe('https://cdn.x/i/abc.png');
     expect($out['outer']['IMAGE_URL'])->toBe('http://cdn.y/a/b.png');
-    expect($out['other'])->toBe('https://cdn.x/i/abc.png?sig=1');
+    expect($out['other'])->toBe('https://cdn.x/i/abc.png');
 });
 
 test('image_url_without_a_parseable_host_is_replaced', function () {
@@ -59,4 +60,38 @@ test('removes_cookie_headers', function () {
 
 test('image_url_without_a_path_keeps_only_scheme_and_host', function () {
     expect((new Redactor)->redact(['image_url' => 'https://cdn.x?sig=1']))->toBe(['image_url' => 'https://cdn.x']);
+});
+
+test('strips_query_from_urls_under_any_key_and_inside_text', function () {
+    $out = (new Redactor)->redact([
+        'reference' => 'https://cdn.x/r/a.png?sig=1&exp=2',
+        'list' => ['http://u:p@h.y:81/p/q.png?k=v#f', 'plain'],
+        'note' => 'see https://cdn.x/a.png?sig=1&exp=2 now',
+        'nested' => ['deep' => ['url' => 'https://cdn.z/a/b?x=1']],
+    ]);
+
+    expect($out)->toBe([
+        'reference' => 'https://cdn.x/r/a.png',
+        'list' => ['http://h.y/p/q.png', 'plain'],
+        'note' => 'see https://cdn.x/a.png now',
+        'nested' => ['deep' => ['url' => 'https://cdn.z/a/b']],
+    ]);
+});
+
+test('no_recorded_fixture_url_keeps_a_query_after_redaction', function () {
+    $files = glob(__DIR__.'/../../Fixtures/pixelforge/*.json');
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        $fixture = json_decode((string) file_get_contents($file), true);
+        $payloads = [$fixture['body'] ?? []];
+        if (isset($fixture['raw_body']) && is_string($fixture['raw_body'])) {
+            $payloads[] = NumberPreservingJson::decode($fixture['raw_body']) ?? [];
+        }
+
+        foreach ($payloads as $payload) {
+            $encoded = json_encode((new Redactor)->redact(is_array($payload) ? $payload : []));
+            expect(preg_match('#https?://[^\s"?]+\?#', (string) $encoded))->toBe(0, basename($file));
+        }
+    }
 });
