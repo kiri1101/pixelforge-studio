@@ -1,0 +1,17 @@
+{
+    "status": 429,
+    "headers": {
+        "Content-Type": "application/json",
+        "retry-after": "5",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "45"
+    },
+    "body": {
+        "error": {
+            "type": "rate_limit_error",
+            "code": "concurrency_limit_exceeded",
+            "message": "You already have 3 generations queued or processing. Wait for one to finish, then retry."
+        }
+    },
+    "raw_body": "{\"error\":{\"type\":\"rate_limit_error\",\"code\":\"concurrency_limit_exceeded\",\"message\":\"You already have 3 generations queued or processing. Wait for one to finish, then retry.\"}}"
+}

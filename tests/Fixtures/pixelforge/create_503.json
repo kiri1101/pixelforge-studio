@@ -1,0 +1,17 @@
+{
+    "status": 503,
+    "headers": {
+        "Content-Type": "application/json",
+        "retry-after": "2",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "54"
+    },
+    "body": {
+        "error": {
+            "type": "api_error",
+            "code": "overloaded",
+            "message": "Pixelforge is temporarily overloaded. Nothing was created; please retry shortly."
+        }
+    },
+    "raw_body": "{\"error\":{\"type\":\"api_error\",\"code\":\"overloaded\",\"message\":\"Pixelforge is temporarily overloaded. Nothing was created; please retry shortly.\"}}"
+}

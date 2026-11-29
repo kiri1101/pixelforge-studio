@@ -1,0 +1,33 @@
+{
+    "status": 200,
+    "headers": {
+        "Content-Type": "application/json",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "43"
+    },
+    "body": {
+        "object": "usage",
+        "start_date": "2026-11-29",
+        "end_date": "2026-11-29",
+        "data": [
+            {
+                "date": "2026-11-29",
+                "generations": 2,
+                "input_text_tokens": 19,
+                "input_image_tokens": 0,
+                "output_tokens": 560,
+                "reasoning_tokens": 176,
+                "cost_usd": "0.024695000"
+            }
+        ],
+        "total": {
+            "generations": 2,
+            "input_text_tokens": 19,
+            "input_image_tokens": 0,
+            "output_tokens": 560,
+            "reasoning_tokens": 176,
+            "cost_usd": "0.024695000"
+        }
+    },
+    "raw_body": "{\"object\":\"usage\",\"start_date\":\"2026-11-29\",\"end_date\":\"2026-11-29\",\"data\":[{\"date\":\"2026-11-29\",\"generations\":2,\"input_text_tokens\":19,\"input_image_tokens\":0,\"output_tokens\":560,\"reasoning_tokens\":176,\"cost_usd\":\"0.024695000\"}],\"total\":{\"generations\":2,\"input_text_tokens\":19,\"input_image_tokens\":0,\"output_tokens\":560,\"reasoning_tokens\":176,\"cost_usd\":\"0.024695000\"}}"
+}

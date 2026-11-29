@@ -1,0 +1,16 @@
+{
+    "status": 400,
+    "headers": {
+        "Content-Type": "application/json",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "55"
+    },
+    "body": {
+        "error": {
+            "type": "invalid_request_error",
+            "code": "content_policy_violation",
+            "message": "Your prompt was rejected by our content policy. You were not charged."
+        }
+    },
+    "raw_body": "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"content_policy_violation\",\"message\":\"Your prompt was rejected by our content policy. You were not charged.\"}}"
+}

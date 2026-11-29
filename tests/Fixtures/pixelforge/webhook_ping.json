@@ -1,0 +1,23 @@
+{
+    "status": 200,
+    "headers": {
+        "Content-Type": "application/json",
+        "Pixelforge-Delivery-Attempt": "1",
+        "Pixelforge-Event-Id": "evt_FIXTURE_1",
+        "Pixelforge-Event-Type": "ping",
+        "Pixelforge-Signature": "t=1795985942,v1=7d82c5e6cfa8b5d09383e122f3eba1ef73dabbd5ab1fdb28e5505740f0f3e3ed"
+    },
+    "body": {
+        "id": "evt_FIXTURE_1",
+        "object": "event",
+        "type": "ping",
+        "created_at": "2026-11-29T20:59:02Z",
+        "data": {
+            "object": {
+                "object": "ping",
+                "message": "Hello from Pixelforge. The webhook for the API key \"pixelforge-dev\" is set up."
+            }
+        }
+    },
+    "raw_body": "{\"id\":\"evt_FIXTURE_1\",\"object\":\"event\",\"type\":\"ping\",\"created_at\":\"2026-11-29T20:59:02Z\",\"data\":{\"object\":{\"object\":\"ping\",\"message\":\"Hello from Pixelforge. The webhook for the API key \\\"pixelforge-dev\\\" is set up.\"}}}"
+}

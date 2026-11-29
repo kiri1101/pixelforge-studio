@@ -1,0 +1,34 @@
+{
+    "status": 202,
+    "headers": {
+        "Content-Type": "application/json",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "59"
+    },
+    "body": {
+        "id": "gen_FIXTURE_2",
+        "object": "generation",
+        "status": "queued",
+        "prompt": "[succeed] A plain red cube on a white table",
+        "size": "1024x1024",
+        "quality": "low",
+        "reference_images": [],
+        "metadata": {
+            "source": "make-record"
+        },
+        "image_url": null,
+        "image_url_expires_at": null,
+        "usage": null,
+        "rates": {
+            "input_text_tokens": "5.00",
+            "input_image_tokens": "10.00",
+            "output_tokens": "40.00",
+            "reasoning_tokens": "12.50"
+        },
+        "error": null,
+        "created_at": "2026-11-29T20:57:15Z",
+        "started_at": null,
+        "completed_at": null
+    },
+    "raw_body": "{\"id\":\"gen_FIXTURE_2\",\"object\":\"generation\",\"status\":\"queued\",\"prompt\":\"[succeed] A plain red cube on a white table\",\"size\":\"1024x1024\",\"quality\":\"low\",\"reference_images\":[],\"metadata\":{\"source\":\"make-record\"},\"image_url\":null,\"image_url_expires_at\":null,\"usage\":null,\"rates\":{\"input_text_tokens\":\"5.00\",\"input_image_tokens\":\"10.00\",\"output_tokens\":\"40.00\",\"reasoning_tokens\":\"12.50\"},\"error\":null,\"created_at\":\"2026-11-29T20:57:15Z\",\"started_at\":null,\"completed_at\":null}"
+}
