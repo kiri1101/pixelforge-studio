@@ -90,7 +90,7 @@ test('no_recorded_fixture_url_keeps_a_query_after_redaction', function () {
         }
 
         foreach ($payloads as $payload) {
-            $encoded = json_encode((new Redactor)->redact(is_array($payload) ? $payload : []));
+            $encoded = json_encode((new Redactor)->redact(is_array($payload) ? $payload : []), JSON_UNESCAPED_SLASHES);
             expect(preg_match('#https?://[^\s"?]+\?#', (string) $encoded))->toBe(0, basename($file));
         }
     }
