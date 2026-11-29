@@ -1,6 +1,8 @@
 export MSYS_NO_PATHCONV := 1
 COMPOSE := docker compose -f compose.dev.yml
-TUNNEL := $(COMPOSE) -f compose.tunnel.yml
+TUNNEL_FILE := $(if $(CLOUDFLARE_TUNNEL_TOKEN),compose.tunnel.yml,compose.quicktunnel.yml)
+TUNNEL := $(COMPOSE) -f $(TUNNEL_FILE)
+QUICK_URL := grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | head -1
 FILTER ?=
 PEST_FILTER := $(if $(FILTER),--filter=$(FILTER),)
 PEST_CLASS := $(if $(CLASS),--class="$(CLASS)",)
@@ -41,16 +43,31 @@ patches:
 
 tunnel:
 	$(TUNNEL) up -d tunnel
+	@if [ -z "$${CLOUDFLARE_TUNNEL_TOKEN:-}" ]; then \
+	  url=""; for i in $$(seq 1 60); do url=$$($(TUNNEL) logs tunnel 2>&1 | $(QUICK_URL)); [ -n "$$url" ] && break; sleep 1; done; \
+	  echo "Quick tunnel: $${url:-not found after 60 s; see: $(TUNNEL) logs tunnel}"; \
+	fi
 
 record:
 	@if [ -n "$$($(COMPOSE) ps -q app)" ]; then echo "the app service is running and would also answer to the alias app: run make down first"; exit 1; fi
 	mkdir -p storage/recordings
 	$(TUNNEL) up -d --no-deps tunnel
-	$(TUNNEL) run --rm --build --use-aliases -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL -e RECORD_USAGE_QUERY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" --entrypoint php app scripts/record.php; status=$$?; $(TUNNEL) rm -sf tunnel; exit $$status
+	@url="$${RECORD_TUNNEL_URL:-}"; \
+	if [ -z "$${CLOUDFLARE_TUNNEL_TOKEN:-}" ]; then \
+	  for i in $$(seq 1 60); do url=$$($(TUNNEL) logs tunnel 2>&1 | $(QUICK_URL)); [ -n "$$url" ] && break; sleep 1; done; \
+	  if [ -z "$$url" ]; then echo "No quick tunnel URL after 60 s. Nothing was sent to Pixelforge."; $(TUNNEL) rm -sf tunnel; exit 1; fi; \
+	  echo; echo "Quick tunnel: $$url"; \
+	  echo "In the Pixelforge dashboard, set the Dev key's webhook URL to:"; \
+	  echo "    $$url/webhooks/pixelforge/dev"; \
+	  printf 'Press Enter once it is saved (Ctrl+C to stop; nothing has been sent to Pixelforge yet)... '; read -r _ < /dev/tty; \
+	fi; \
+	printf '%s' "$$url" > storage/recordings/tunnel-url; \
+	$(TUNNEL) run --rm --build --use-aliases -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -e RECORD_USAGE_QUERY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" --entrypoint php app scripts/record.php; status=$$?; $(TUNNEL) rm -sf tunnel; exit $$status
 
 scrub:
 	mkdir -p tests/Fixtures/pixelforge
-	$(COMPOSE) run --rm --build --no-deps -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
+	@url="$${RECORD_TUNNEL_URL:-$$(cat storage/recordings/tunnel-url 2>/dev/null)}"; \
+	$(COMPOSE) run --rm --build --no-deps -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
 
 check-pf-image:
 	$(COMPOSE) run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
