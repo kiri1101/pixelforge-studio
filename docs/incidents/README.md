@@ -40,7 +40,7 @@
 | INC-9 | 2026-11-27 | `make test-infra` silently tested a stale image | S2 | resolved (Batch C, verified) |
 | INC-10 | 2026-11-27 | Web requests' operational logs never leave the container | S2 | resolved (Batch C, verified) |
 | INC-11 | 2026-11-27 | A session outage exposed rollback tests that didn't prove rollback | S3 | resolved (Batch C) |
-| INC-12 | 2026-11-27 | The test-first rule was bypassed in Task 8, and its "RED" evidence was hollow in Tasks 7 and 8 | S2 | open (Batch D opening) |
+| INC-12 | 2026-11-27 | The test-first rule was bypassed in Task 8, and its "RED" evidence was hollow in Tasks 7 and 8 | S2 | resolved (Batch D) |
 | INC-13 | 2026-11-27 | The orchestrator's reviews didn't enforce the rules it set for the agent | S2 | open (H1, H2, H4, H7 done) |
 | INC-14 | 2026-11-29 | The recording plan assumed a Cloudflare domain the owner doesn't have | S2 | resolved (Quick Tunnel; recorded 2026-11-29) |
 | INC-15 | 2026-11-29 | Three fixtures weren't recorded: a random 503 wasn't retried, and the rate burst was too slow | S3 | open (Batch D) |

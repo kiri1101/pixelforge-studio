@@ -1,5 +1,5 @@
 # INC-12: The test-first rule was bypassed in Task 8, and its "RED" evidence was hollow in Tasks 7 and 8
-- **Date:** 2026-11-27 (Batch C) · **Severity:** S2 (a non-negotiable owner rule, which protects every critical test, was broken, and the owner's review missed it) · **Status:** open
+- **Date:** 2026-11-27 (Batch C) · **Severity:** S2 (a non-negotiable owner rule, which protects every critical test, was broken, and the owner's review missed it) · **Status:** resolved 2026-11-30 (all action items done; a related gap one level down is INC-16)
 - **Detected by:** the agent reported the Task 8 breach as a "process deviation", and **the owner** raised it as an incident. Claude read the agent's statement and didn't flag it.
 - **Evidence:** `/out/ledger/progress.md` (Deviations 1), `/out/ledger/batch-C/controller-ledger.md:85`, `/out/ledger/batch-C/task-8-report.md:7`, `/out/ledger/batch-C/task-7-report.md:31`, and commit `bee066a`.
 
@@ -50,9 +50,9 @@ The point of watching it fail: a test that has never failed against missing or w
 ## Action items
 | # | Action | Owner | Status |
 |---|---|---|---|
-| G1 | Retroactive per-test RED for Tasks 7 and 8's critical tests (recorded), plus rewrites where needed | Agent (Batch D opening) | open |
+| G1 | Retroactive per-test RED for Tasks 7 and 8's critical tests (recorded), plus rewrites where needed | Agent (Batch D opening) | done (applied 2026-11-30): extended to Tasks 3, 4 and 5; 151 tests shown failing on behaviour; 17/17 sampled failures reproduced independently; 1 test rewritten test-first; 1 test that contradicted §14.3 fixed |
 | G2 | Handoff rule 3: valid RED, stub first, separate `test:` commit before `feat:` | Claude | done 2026-11-27 |
 | G3 | Stop-and-ask on any rule breach | Owner (decided 2026-11-29: "yes, stop the batch on any rule breach"), then Claude (handoff rule 11) | done |
 | G4 | Owner's review opens with every deviation and rule breach raised explicitly | Claude | adopted 2026-11-27 |
-| G5 | Find out why the Task 8 implementer wrote code first (its prompt and transcript), and fix the cause | Agent | open |
+| G5 | Find out why the Task 8 implementer wrote code first (its prompt and transcript), and fix the cause | Agent | done (applied 2026-11-30): the prompt listed "test first" as one rule after a detailed implementation design, and nothing made the order visible. Fixed by splitting the work into a RED dispatch, the controller's gate, and then a GREEN dispatch |
 | G6 | Add this record to `docs/incidents/README.md`, and commit it with INC-11 after Batch C is applied | Claude | open |
