@@ -498,3 +498,20 @@ test('no_pixelforge_call_during_request', function () {
 
     Http::assertNothingSent();
 });
+
+test('duplicate_submission_does_not_dispatch', function () {
+    $row = ($this->rows)(1, ['status' => Status::Pending, 'client_submission_id' => '0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11'])->first();
+
+    $response = ($this->submit)(['client_submission_id' => '0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11']);
+
+    expect($response->status())->toBeIn([200, 302]);
+    expect(Generation::query()->findOrFail($row->id)->status)->toBe(Status::Pending);
+    Queue::assertNothingPushed();
+});
+
+test('reference_images_are_stored_as_a_list', function () {
+    ($this->accepted)(['reference_images' => ['first' => 'https://example.com/a.png', 'second' => 'https://example.com/b.png']]);
+
+    expect(Generation::query()->sole()->reference_images)->toBe(['https://example.com/a.png', 'https://example.com/b.png']);
+    expect(DB::table('generations')->value('reference_images'))->toBe('["https://example.com/a.png", "https://example.com/b.png"]');
+});
