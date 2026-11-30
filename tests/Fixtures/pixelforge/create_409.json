@@ -14,9 +14,10 @@
     },
     "body": {
         "error": {
+            "type": "idempotency_error",
             "code": "idempotency_key_reused",
             "message": "Synthetic: this Idempotency-Key was used with different parameters."
         }
     },
-    "raw_body": "{\"error\":{\"code\":\"idempotency_key_reused\",\"message\":\"Synthetic: this Idempotency-Key was used with different parameters.\"}}"
+    "raw_body": "{\"error\":{\"type\":\"idempotency_error\",\"code\":\"idempotency_key_reused\",\"message\":\"Synthetic: this Idempotency-Key was used with different parameters.\"}}"
 }

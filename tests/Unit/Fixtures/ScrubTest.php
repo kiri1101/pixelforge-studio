@@ -484,3 +484,79 @@ test('the key check uses exactly the last 8 characters', function () {
 
     expect(Scrubber::fixtures(['usage' => $raw], ['PIXELFORGE_DEV_KEY' => 'pf-fake-key-ABCD-1234-WXYZ']))->toHaveKey('usage');
 });
+
+test('numbering continues after existing placeholders', function () {
+    $fixtures = Scrubber::fixtures([
+        'get_failed' => RawRecording::response(200, '{"id":"gen_realGenF0001","parent":"gen_realGenG0002"}'),
+        'webhook_failed' => RawRecording::webhook(
+            '{"id":"evt_realEvent0009","data":{"object":{"id":"gen_realGenF0001"}}}',
+            ['Pixelforge-Event-Id' => 'evt_realEvent0009'],
+        ),
+    ], [], ['gen' => 5]);
+
+    expect($fixtures['get_failed']['raw_body'])->toBe('{"id":"gen_FIXTURE_6","parent":"gen_FIXTURE_7"}')
+        ->and($fixtures['webhook_failed']['raw_body'])
+        ->toBe('{"id":"evt_FIXTURE_1","data":{"object":{"id":"gen_FIXTURE_6"}}}')
+        ->and($fixtures['webhook_failed']['headers']['Pixelforge-Event-Id'])->toBe('evt_FIXTURE_1');
+});
+
+test('numbering continues after the highest placeholder found in the fixture directory', function () {
+    [$raw, $out] = RawRecording::dirs();
+    mkdir($out);
+    file_put_contents($out.'/create_202.json', '{"body":{"id":"gen_FIXTURE_9","a":"gen_FIXTURE_12"},"raw_body":"{\"id\":\"gen_FIXTURE_9\",\"e\":\"evt_FIXTURE_3\"}"}');
+    file_put_contents($raw.'/get_failed.json', json_encode(RawRecording::response(200, '{"id":"gen_realGenF0001","e":"evt_realEvent0009"}')));
+
+    ob_start();
+    $code = Scrubber::run([$raw, $out], []);
+    ob_end_clean();
+
+    expect($code)->toBe(0)
+        ->and(json_decode((string) file_get_contents($out.'/get_failed.json'), true)['raw_body'])
+        ->toBe('{"id":"gen_FIXTURE_13","e":"evt_FIXTURE_4"}');
+});
+
+test('record only writes only named fixtures', function () {
+    $fixtures = Scrubber::fixtures([
+        'create_202' => RawRecording::response(202, '{"id":"gen_realGenA0001"}'),
+        'get_failed' => RawRecording::response(200, '{"id":"gen_realGenF0001"}'),
+        'webhook_failed' => RawRecording::webhook('{"data":{"object":{"id":"gen_realGenF0001"}}}'),
+    ], [], ['gen' => 5], ['webhook_failed']);
+
+    expect(array_keys($fixtures))->toBe(['webhook_failed'])
+        ->and($fixtures['webhook_failed']['raw_body'])->toBe('{"data":{"object":{"id":"gen_FIXTURE_7"}}}');
+});
+
+test('record only writes only the fixtures named in RECORD_ONLY and leaves the others byte for byte', function () {
+    [$raw, $out] = RawRecording::dirs();
+    mkdir($out);
+    $committed = '{"id":"gen_FIXTURE_2"}'."\n  odd bytes\n";
+    file_put_contents($out.'/create_202.json', $committed);
+    file_put_contents($raw.'/create_202.json', json_encode(RawRecording::response(202, '{"status":"queued"}')));
+    file_put_contents($raw.'/get_failed.json', json_encode(RawRecording::response(200, '{"id":"gen_realGenF0001"}')));
+    file_put_contents($raw.'/webhook_failed.json', json_encode(RawRecording::webhook('{"data":{"object":{"id":"gen_realGenF0001"}}}')));
+
+    ob_start();
+    $code = Scrubber::run([$raw, $out], ['RECORD_ONLY' => 'get_failed, webhook_failed']);
+    $output = (string) ob_get_clean();
+
+    expect($code)->toBe(0)
+        ->and(scandir($out))->toBe(['.', '..', 'create_202.json', 'get_failed.json', 'webhook_failed.json'])
+        ->and(file_get_contents($out.'/create_202.json'))->toBe($committed)
+        ->and(json_decode((string) file_get_contents($out.'/get_failed.json'), true)['raw_body'])->toBe('{"id":"gen_FIXTURE_3"}')
+        ->and(json_decode((string) file_get_contents($out.'/webhook_failed.json'), true)['raw_body'])
+        ->toBe('{"data":{"object":{"id":"gen_FIXTURE_3"}}}')
+        ->and($output)->toContain('wrote get_failed.json'.PHP_EOL)->toContain('wrote webhook_failed.json'.PHP_EOL)
+        ->not->toContain('wrote create_202.json');
+});
+
+test('an empty RECORD_ONLY writes every fixture', function (string $only) {
+    [$raw, $out] = RawRecording::dirs();
+    file_put_contents($raw.'/create_202.json', json_encode(RawRecording::response(202, '{}')));
+    file_put_contents($raw.'/usage.json', json_encode(RawRecording::response(200, '{}')));
+
+    ob_start();
+    $code = Scrubber::run([$raw, $out], ['RECORD_ONLY' => $only]);
+    ob_end_clean();
+
+    expect($code)->toBe(0)->and(scandir($out))->toBe(['.', '..', 'create_202.json', 'usage.json']);
+})->with(['empty' => [''], 'only separators and spaces' => [' , ,']]);

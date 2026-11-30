@@ -17,9 +17,10 @@
     },
     "body": {
         "error": {
+            "type": "rate_limit_error",
             "code": "daily_limit_exceeded",
             "message": "Synthetic: the daily limit has been reached."
         }
     },
-    "raw_body": "{\"error\":{\"code\":\"daily_limit_exceeded\",\"message\":\"Synthetic: the daily limit has been reached.\"}}"
+    "raw_body": "{\"error\":{\"type\":\"rate_limit_error\",\"code\":\"daily_limit_exceeded\",\"message\":\"Synthetic: the daily limit has been reached.\"}}"
 }

@@ -14,9 +14,16 @@
     },
     "body": {
         "error": {
+            "type": "invalid_request_error",
             "code": "validation_failed",
-            "message": "Synthetic: unknown parameter."
+            "message": "Synthetic: the size is invalid.",
+            "param": "size",
+            "errors": {
+                "size": [
+                    "The size must be one of: 1024x1024, 1536x1024, 1024x1536."
+                ]
+            }
         }
     },
-    "raw_body": "{\"error\":{\"code\":\"validation_failed\",\"message\":\"Synthetic: unknown parameter.\"}}"
+    "raw_body": "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"validation_failed\",\"message\":\"Synthetic: the size is invalid.\",\"param\":\"size\",\"errors\":{\"size\":[\"The size must be one of: 1024x1024, 1536x1024, 1024x1536.\"]}}}"
 }

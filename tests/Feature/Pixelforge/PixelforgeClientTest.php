@@ -8,6 +8,7 @@ use App\Pixelforge\RequestBudget;
 use App\Pixelforge\ResponseKind;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,11 +105,11 @@ test('retry_after_and_status_classes', function (int $status, array $headers, st
     expect($response->kind)->toBe($kind);
     expect($response->retryAfter)->toBe($retryAfter);
 })->with([
-    '503 overloaded' => [503, ['Retry-After' => '7'], '{"error":{"code":"overloaded"}}', ResponseKind::TemporaryRefusal, 7],
-    '429 rate' => [429, ['Retry-After' => '12'], '{"error":{"code":"rate_limit_exceeded"}}', ResponseKind::TemporaryRefusal, 12],
-    '429 concurrency' => [429, ['Retry-After' => '5'], '{"error":{"code":"concurrency_limit_exceeded"}}', ResponseKind::TemporaryRefusal, 5],
-    '400 policy' => [400, [], '{"error":{"code":"content_policy_violation"}}', ResponseKind::PolicyRefusal, null],
-    '500 other' => [500, [], '{"error":{"code":"internal_error"}}', ResponseKind::Uncertain, null],
+    '503 overloaded' => [503, ['Retry-After' => '7'], '{"error":{"type":"api_error","code":"overloaded","message":"Pixelforge is temporarily overloaded."}}', ResponseKind::TemporaryRefusal, 7],
+    '429 rate' => [429, ['Retry-After' => '12'], '{"error":{"type":"rate_limit_error","code":"rate_limit_exceeded","message":"Too many requests."}}', ResponseKind::TemporaryRefusal, 12],
+    '429 concurrency' => [429, ['Retry-After' => '5'], '{"error":{"type":"rate_limit_error","code":"concurrency_limit_exceeded","message":"Too many generations in flight."}}', ResponseKind::TemporaryRefusal, 5],
+    '400 policy' => [400, [], '{"error":{"type":"invalid_request_error","code":"content_policy_violation","message":"Rejected by content policy."}}', ResponseKind::PolicyRefusal, null],
+    '500 other' => [500, [], '{"error":{"type":"api_error","code":"internal_error","message":"Something went wrong."}}', ResponseKind::Uncertain, null],
     '502 other' => [502, [], 'Bad Gateway', ResponseKind::Uncertain, null],
     '503 with an http-date retry' => [503, ['Retry-After' => 'Wed, 21 Oct 2026 07:28:00 GMT'], '{}', ResponseKind::TemporaryRefusal, null],
     'zero retry' => [503, ['Retry-After' => '0'], '{}', ResponseKind::TemporaryRefusal, 0],
@@ -153,7 +154,7 @@ test('list_without_a_cursor_sends_only_the_limit', function () {
 });
 
 test('get_404_is_not_found', function () {
-    Http::fake(['*' => Http::response('{"error":{"code":"not_found"}}', 404)]);
+    Http::fake(['*' => Http::response('{"error":{"type":"invalid_request_error","code":"not_found","message":"No such generation."}}', 404)]);
 
     expect(app(PixelforgeClient::class)->get('dev', 'gen_missing')->kind)->toBe(ResponseKind::NotFound);
 });
@@ -297,4 +298,50 @@ test('response_evidence_records_every_budget_header', function () {
 
 afterEach(function () {
     CarbonImmutable::setTestNow();
+});
+
+function recordedReply(string $name): PromiseInterface
+{
+    $fixture = json_decode((string) file_get_contents(base_path("tests/Fixtures/pixelforge/{$name}.json")), true, 512, JSON_THROW_ON_ERROR);
+
+    return Http::response($fixture['raw_body'], $fixture['status'], $fixture['headers']);
+}
+
+test('retry_after_from_a_refusal_blocks_the_label_budget', function (string $fixture, int $retryAfter) {
+    CarbonImmutable::setTestNow('2026-11-27T12:00:00Z');
+    Http::fake(['*' => recordedReply($fixture)]);
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    expect((new RequestBudget)->secondsUntilAvailable('dev'))->toBeGreaterThanOrEqual($retryAfter);
+})->with([
+    'overloaded' => ['create_503', 2],
+    'concurrency limit' => ['create_429_concurrency', 5],
+]);
+
+test('create_uses_a_ten_second_timeout', function () {
+    $timeout = null;
+    Http::fake(function ($request, array $options) use (&$timeout) {
+        $timeout = $options['timeout'] ?? null;
+
+        return Http::response('{"id":"gen_fake1","status":"queued"}', 202);
+    });
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    expect($timeout)->toBe(10);
+});
+
+test('header_limit_reaches_the_budget', function () {
+    CarbonImmutable::setTestNow('2026-11-27T12:00:00Z');
+    Http::fake(['*' => Http::response('{"id":"gen_fake1","status":"queued"}', 202, ['X-RateLimit-Limit' => '30'])]);
+    $budget = new RequestBudget;
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    $granted = 0;
+    while ($granted < 100 && $budget->acquire('dev', 'reconcile')) {
+        $granted++;
+    }
+    expect($granted)->toBe(29);
 });

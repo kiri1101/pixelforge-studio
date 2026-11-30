@@ -72,19 +72,22 @@ final class Scrubber
     /**
      * @param  array<string, array{status?: int|null, headers?: array<string, string|list<string>>, raw_body?: string}>  $recordings
      * @param  array<string, mixed>  $environment
+     * @param  array<string, int>  $counters
+     * @param  list<string>|null  $only
      * @return array<string, array{status: int|null, headers: array<string, string>, body: mixed, raw_body: string}>
      */
-    public static function fixtures(array $recordings, array $environment = []): array
+    public static function fixtures(array $recordings, array $environment = [], array $counters = [], ?array $only = null): array
     {
         ksort($recordings);
 
         $scrubber = new self;
+        $scrubber->counters = $counters;
         $fixtures = [];
 
         foreach ($recordings as $name => $recording) {
             $fixture = $scrubber->fixture($name, $recording);
 
-            if (in_array($name, self::FIXTURES, true)) {
+            if (in_array($name, self::FIXTURES, true) && ($only === null || in_array($name, $only, true))) {
                 $fixtures[$name] = $fixture;
             }
         }
@@ -131,7 +134,7 @@ final class Scrubber
         }
 
         try {
-            $fixtures = self::fixtures($recordings, $environment);
+            $fixtures = self::fixtures($recordings, $environment, self::highest($outDir), self::named($environment['RECORD_ONLY'] ?? null));
         } catch (RuntimeException $e) {
             echo 'refusing: '.$e->getMessage().PHP_EOL;
 
@@ -154,6 +157,34 @@ final class Scrubber
         echo 'environment values checked: '.($checked === [] ? 'none' : implode(', ', $checked)).'.'.PHP_EOL;
 
         return 0;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private static function highest(string $dir): array
+    {
+        $highest = [];
+
+        foreach (glob($dir.'/*.json') ?: [] as $path) {
+            preg_match_all('/(gen|evt)_FIXTURE_(\d+)/', (string) file_get_contents($path), $matches, PREG_SET_ORDER);
+
+            foreach ($matches as [, $prefix, $number]) {
+                $highest[$prefix] = max($highest[$prefix] ?? 0, (int) $number);
+            }
+        }
+
+        return $highest;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private static function named(mixed $value): ?array
+    {
+        $names = is_string($value) ? array_values(array_filter(array_map('trim', explode(',', $value)), fn (string $name): bool => $name !== '')) : [];
+
+        return $names === [] ? null : $names;
     }
 
     /**

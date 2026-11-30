@@ -27,7 +27,7 @@ test('refresh_stores_a_snapshot_keeping_decimal_literals', function () {
 });
 
 test('a_failed_fetch_stores_nothing_and_fails_loudly', function () {
-    Http::fake(['*' => Http::response('{"error":{"code":"overloaded"}}', 503)]);
+    Http::fake(['*' => Http::response('{"error":{"type":"api_error","code":"overloaded","message":"Pixelforge is temporarily overloaded."}}', 503)]);
 
     expect(fn () => app(PricingRefresher::class)->refresh())->toThrow(RuntimeException::class);
     expect(PricingSnapshot::query()->count())->toBe(0);

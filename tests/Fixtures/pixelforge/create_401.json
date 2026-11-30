@@ -14,9 +14,10 @@
     },
     "body": {
         "error": {
+            "type": "authentication_error",
             "code": "invalid_api_key",
             "message": "Synthetic: the API key is not valid."
         }
     },
-    "raw_body": "{\"error\":{\"code\":\"invalid_api_key\",\"message\":\"Synthetic: the API key is not valid.\"}}"
+    "raw_body": "{\"error\":{\"type\":\"authentication_error\",\"code\":\"invalid_api_key\",\"message\":\"Synthetic: the API key is not valid.\"}}"
 }
