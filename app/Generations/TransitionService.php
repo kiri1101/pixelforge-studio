@@ -21,6 +21,14 @@ final class TransitionService
 
     public function __construct(private readonly CostCalculator $calculator) {}
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function submit(array $attributes): Generation
+    {
+        return new Generation;
+    }
+
     public function apply(string $generationId, TransitionRequest $r): Generation
     {
         $this->assertWellFormed($r);
