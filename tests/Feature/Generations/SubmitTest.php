@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Pricing\PricingSnapshot;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -91,6 +92,7 @@ beforeEach(function () {
 
 afterEach(function () {
     DB::purge('user_lock_holder');
+    DB::purge('competitor');
 });
 
 test('duplicate_submission_returns_original_before_rules', function () {
@@ -479,7 +481,8 @@ test('refusal_dispatches_nothing', function () {
 });
 
 test('submit_writes_pending_evidence_with_the_prompt', function () {
-    ($this->accepted)(['prompt' => 'evidence prompt text']);
+    $references = ['https://example.com/a.png', 'https://example.com/b.png'];
+    ($this->accepted)(['prompt' => 'evidence prompt text', 'reference_images' => $references]);
 
     $row = Generation::query()->sole();
     $event = DB::table('audit_events')->where('type', 'generation.transition')->where('generation_id', $row->id)->first();
@@ -488,6 +491,8 @@ test('submit_writes_pending_evidence_with_the_prompt', function () {
     expect($payload['from'])->toBeNull();
     expect($payload['to'])->toBe('pending');
     expect($payload['via'])->toBe('submit');
+    expect($payload['prompt'] ?? null)->toBe('evidence prompt text');
+    expect($payload['reference_images'] ?? null)->toBe($references);
 });
 
 test('no_pixelforge_call_during_request', function () {
@@ -514,4 +519,50 @@ test('reference_images_are_stored_as_a_list', function () {
 
     expect(Generation::query()->sole()->reference_images)->toBe(['https://example.com/a.png', 'https://example.com/b.png']);
     expect(DB::table('generations')->value('reference_images'))->toBe('["https://example.com/a.png", "https://example.com/b.png"]');
+});
+
+test('unique_violation_from_a_competing_submission_returns_the_existing_row', function () {
+    $id = '0b6f2c52-3f0e-4d3c-9d55-6a1f6f7b6a11';
+    config(['database.connections.competitor' => config('database.connections.pgsql')]);
+    $userId = $this->user->id;
+    Generation::creating(function () use ($id, $userId) {
+        DB::connection('competitor')->table('generations')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $userId,
+            'client_submission_id' => $id,
+            'api_key_label' => 'dev',
+            'prompt' => 'competing prompt',
+            'size' => '1024x1024',
+            'quality' => 'medium',
+            'reference_images' => '[]',
+            'status' => 'pending',
+            'markup' => '1.25',
+            'estimate_min_usd' => '0.05',
+            'estimate_max_usd' => '0.09',
+            'created_at' => now('UTC')->format('Y-m-d H:i:s.uP'),
+            'updated_at' => now('UTC')->format('Y-m-d H:i:s.uP'),
+        ]);
+    });
+
+    $response = ($this->submit)(['client_submission_id' => $id, 'prompt' => 'losing prompt']);
+
+    expect($response->status())->toBeIn([200, 302]);
+    expect(Generation::query()->count())->toBe(1);
+    expect(Generation::query()->sole()->prompt)->toBe('competing prompt');
+    expect(DB::table('audit_events')->where('type', 'generation.transition')->count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('an_unrelated_unique_violation_is_not_swallowed', function () {
+    $taken = ($this->rows)(1, [], User::factory()->create())->first();
+    Generation::creating(function (Generation $generation) use ($taken) {
+        $generation->id = $taken->id;
+    });
+    $this->withoutExceptionHandling();
+
+    expect(fn () => ($this->submit)())->toThrow(UniqueConstraintViolationException::class);
+
+    expect(Generation::query()->count())->toBe(1);
+    expect(DB::table('audit_events')->where('type', 'generation.transition')->count())->toBe(0);
+    Queue::assertNothingPushed();
 });
