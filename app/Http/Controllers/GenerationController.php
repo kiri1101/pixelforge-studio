@@ -34,7 +34,14 @@ class GenerationController extends Controller
 
         try {
             $created = DB::transaction(fn (): bool => $this->accept($user, $label, $input));
-        } catch (UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException $e) {
+            $exists = Generation::query()
+                ->where('user_id', $user->id)
+                ->where('client_submission_id', $input['client_submission_id'])
+                ->exists();
+            if (! $exists) {
+                throw $e;
+            }
             $created = false;
         }
 
