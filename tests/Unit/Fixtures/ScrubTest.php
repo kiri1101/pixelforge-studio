@@ -548,3 +548,15 @@ test('record only writes only the fixtures named in RECORD_ONLY and leaves the o
         ->and($output)->toContain('wrote get_failed.json'.PHP_EOL)->toContain('wrote webhook_failed.json'.PHP_EOL)
         ->not->toContain('wrote create_202.json');
 });
+
+test('an empty RECORD_ONLY writes every fixture', function (string $only) {
+    [$raw, $out] = RawRecording::dirs();
+    file_put_contents($raw.'/create_202.json', json_encode(RawRecording::response(202, '{}')));
+    file_put_contents($raw.'/usage.json', json_encode(RawRecording::response(200, '{}')));
+
+    ob_start();
+    $code = Scrubber::run([$raw, $out], ['RECORD_ONLY' => $only]);
+    ob_end_clean();
+
+    expect($code)->toBe(0)->and(scandir($out))->toBe(['.', '..', 'create_202.json', 'usage.json']);
+})->with(['empty' => [''], 'only separators and spaces' => [' , ,']]);
