@@ -115,3 +115,42 @@ test('provider_error_code_and_message_are_read_from_the_real_shape', function (s
     'overloaded' => ['create_503', 'overloaded', 'Pixelforge is temporarily overloaded. Nothing was created; please retry shortly.'],
     'concurrency limit' => ['create_429_concurrency', 'concurrency_limit_exceeded', 'You already have 3 generations queued or processing. Wait for one to finish, then retry.'],
 ]);
+
+test('recorded_fixtures_map_to_their_kind', function (string $fixture, string $call, int $status, ResponseKind $kind, ?int $retryAfter, ?int $limit, ?int $remaining, bool $replayed) {
+    config(['pixelforge.fake' => true]);
+    app(FakeTransport::class)->script($fixture);
+    $client = app(PixelforgeClient::class);
+
+    $response = match ($call) {
+        'create' => $client->create($this->generation),
+        'get' => $client->get('dev', errorFixture($fixture)[2]['id']),
+        'list' => $client->list('dev'),
+        'usage' => $client->usage('dev', '2026-11-29', '2026-11-29'),
+        'pricing' => $client->pricing(),
+    };
+
+    expect($response->kind)->toBe($kind);
+    expect($response->httpStatus)->toBe($status);
+    expect($response->retryAfter)->toBe($retryAfter);
+    expect($response->rateLimitLimit)->toBe($limit);
+    expect($response->rateLimitRemaining)->toBe($remaining);
+    expect($response->replayed)->toBe($replayed);
+})->with([
+    'accepted' => ['create_202', 'create', 202, ResponseKind::Accepted, null, 60, 59, false],
+    'accepted replayed' => ['create_202_replayed', 'create', 202, ResponseKind::Accepted, null, 60, 58, true],
+    'content policy' => ['create_400_policy', 'create', 400, ResponseKind::PolicyRefusal, null, 60, 55, false],
+    'concurrency limit' => ['create_429_concurrency', 'create', 429, ResponseKind::TemporaryRefusal, 5, 60, 45, false],
+    'overloaded' => ['create_503', 'create', 503, ResponseKind::TemporaryRefusal, 2, 60, 54, false],
+    'get succeeded' => ['get_succeeded', 'get', 200, ResponseKind::Found, null, 60, 51, false],
+    'list page' => ['list_page', 'list', 200, ResponseKind::Found, null, 60, 44, false],
+    'usage' => ['usage', 'usage', 200, ResponseKind::Found, null, 60, 43, false],
+    'pricing' => ['pricing', 'pricing', 200, ResponseKind::Found, null, null, null, false],
+]);
+
+test('a_missing_fixture_is_an_error_not_a_default', function () {
+    config(['pixelforge.fake' => true]);
+    app(FakeTransport::class)->script('no_such_fixture');
+
+    expect(fn () => app(PixelforgeClient::class)->create($this->generation))
+        ->toThrow(RuntimeException::class, 'Pixelforge fixture [no_such_fixture] does not exist.');
+});
