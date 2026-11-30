@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/vue-starter-kit",
+    "name": "kiri1101/pixelforge-studio",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Pixelforge Studio: image generation on the Pixelforge API with exact-decimal billing and a hash-chained audit log.",
     "keywords": [
         "laravel",
         "framework"
