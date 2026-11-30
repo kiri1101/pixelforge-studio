@@ -264,3 +264,21 @@ test('money_columns_are_unscaled_numeric', function () {
         ['provider_cost_usd', 'numeric', null],
     ]);
 });
+
+test('success_charges_exactly_once', function () {
+    $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/pixelforge/get_succeeded.json')), true, 512, JSON_THROW_ON_ERROR);
+    $object = $fixture['body'];
+    $row = moneyRow(Status::Processing);
+
+    $first = moneyApply($row, Transition::T11, Status::Succeeded, $object);
+    $second = moneyApply($row, Transition::T11, Status::Succeeded, $object);
+
+    expect($first->wasIgnored)->toBeFalse();
+    expect($second->wasIgnored)->toBeTrue();
+    expect($first->pixelforge_id)->toBe($object['id']);
+    expect($first->provider_cost_usd->isEqualTo(BigDecimal::of('0.0118675')))->toBeTrue();
+    expect($first->charge_usd->isEqualTo(BigDecimal::of('0.014834375')))->toBeTrue();
+    $stored = Generation::query()->findOrFail($row->id);
+    expect($stored->charge_usd->isEqualTo(BigDecimal::of('0.014834375')))->toBeTrue();
+    expect(moneyEvidence('money.charge'))->toHaveCount(1);
+});
