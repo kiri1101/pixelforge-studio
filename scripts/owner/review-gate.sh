@@ -18,7 +18,7 @@ hit() { printf '  [%s] %s\n' "$1" "$2"; }
 report_files() {
   for r in "${reports[@]}"; do
     if [ -d "$r" ]; then find "$r" -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \); else echo "$r"; fi
-  done | sort -u
+  done | grep -v '/review-gate-run[^/]*$' | sort -u
 }
 
 section "1. Self-reported deviations, breaches and corrections (raise every one)"

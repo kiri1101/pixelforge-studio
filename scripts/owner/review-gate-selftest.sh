@@ -56,6 +56,10 @@ cat > "$work/clean/report.md" <<'EOF'
 Mutation: 62 mutants, 100% killed; output pasted below.
 EOF
 
+cat > "$work/clean/review-gate-run.txt" <<'EOF'
+  [HOLLOW-RED] task-4-report.md:12-RED: "No class, trait or method named [App\Money\X] has been found."
+EOF
+
 cat > "$work/clean/patches/0001-test.patch" <<EOF
 From: owner <$email>
 Subject: [PATCH] test: failing money tests
@@ -76,7 +80,7 @@ Subject: [PATCH] feat: money
 EOF
 
 dirty=$(bash "$gate" "$work/dirty/patches" "$work/dirty/report.md" 2>&1); dirty_exit=$?
-clean=$(bash "$gate" "$work/clean/patches" "$work/clean/report.md" 2>&1); clean_exit=$?
+clean=$(bash "$gate" "$work/clean/patches" "$work/clean" 2>&1); clean_exit=$?
 
 expect "self-reported breach (tests after the code)" RAISE some "$(printf '%s\n' "$dirty" | grep -F 'after the code')"
 expect "breach worded only as 'after the code'" RAISE some "$(printf '%s\n' "$dirty" | grep -F 'dispatcher tests after the code')"
