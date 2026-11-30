@@ -6,6 +6,7 @@ namespace Scripts;
 
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ final class Recorder
 
     private const MIN_GAP_SECONDS = 1.5;
 
-    private const MAX_429_RETRIES = 5;
+    private const MAX_RETRIES = 5;
 
     private const MAX_GENERATIONS = 20;
 
@@ -33,7 +34,7 @@ final class Recorder
 
     private const CONCURRENCY_CREATES = 4;
 
-    private const RATE_BURST_MAX = 90;
+    private const RATE_BURST_REQUESTS = 70;
 
     private const WEBHOOK_WAIT_SECONDS = 120;
 
@@ -57,6 +58,9 @@ final class Recorder
 
     private string $captureDir;
 
+    /** @var list<string>|null */
+    private ?array $only = null;
+
     public function __construct(string $root)
     {
         $this->rawDir = $root.'/storage/recordings/raw';
@@ -65,6 +69,15 @@ final class Recorder
 
     public function run(): int
     {
+        $unknown = $this->selectFixtures((string) getenv('RECORD_ONLY'));
+
+        if ($unknown !== []) {
+            $this->line('Unknown RECORD_ONLY fixture(s): '.implode(', ', $unknown).'.');
+            $this->line('Valid fixtures: '.implode(', ', Scrubber::FIXTURES).'.');
+
+            return 2;
+        }
+
         try {
             $this->preflight();
             $this->prepareDirectories();
@@ -83,68 +96,121 @@ final class Recorder
         return $this->summary();
     }
 
+    /**
+     * @return list<string>
+     */
+    private function selectFixtures(string $value): array
+    {
+        $names = array_values(array_filter(array_map('trim', explode(',', $value)), fn (string $name): bool => $name !== ''));
+        $this->only = $names === [] ? null : $names;
+
+        return array_values(array_diff($names, Scrubber::FIXTURES));
+    }
+
+    private function wants(string ...$fixtures): bool
+    {
+        return $this->only === null || array_intersect($fixtures, $this->only) !== [];
+    }
+
     private function record(): void
     {
-        $this->pricing();
+        if ($this->wants('pricing')) {
+            $this->pricing();
+        }
 
-        $succeedBody = $this->generationBody('[succeed] A plain red cube on a white table');
-        $succeedKey = (string) Str::uuid();
-        $succeed = $this->create('[succeed] create', $succeedBody, $succeedKey);
-        $this->expect('create_202', '[succeed] create', $succeed, fn (array $r): bool => $r['status'] === 202);
-        $succeedId = $this->generationId($succeed);
+        $succeedId = null;
+        $failId = null;
+        $duplicateId = null;
+        $blockedId = null;
+        $overloadedId = null;
 
-        $replay = $this->create('[succeed] replay (same key, same body)', $succeedBody, $succeedKey);
-        $this->expect('create_202_replayed', 'replay', $replay, fn (array $r): bool => $r['status'] === 202);
-        $this->line(sprintf(
-            '  replay: Idempotent-Replayed header = %s; same generation as the original: %s',
-            $this->header($replay, 'Idempotent-Replayed') ?? '(absent)',
-            $succeedId !== null && $this->generationId($replay) === $succeedId ? 'yes' : 'no',
-        ));
+        if ($this->wants('create_202', 'create_202_replayed', 'get_succeeded', 'webhook_processing', 'webhook_succeeded')) {
+            $succeedBody = $this->generationBody('[succeed] A plain red cube on a white table');
+            $succeedKey = (string) Str::uuid();
+            $succeed = $this->create('[succeed] create', $succeedBody, $succeedKey);
+            $this->expect('create_202', '[succeed] create', $succeed, fn (array $r): bool => $r['status'] === 202);
+            $succeedId = $this->generationId($succeed);
 
-        $fail = $this->create('[fail] create', $this->generationBody('[fail] A plain blue sphere'), (string) Str::uuid());
-        $this->save('call_fail_create', $fail);
-        $failId = $this->generationId($fail);
-        $this->line('  [fail] create: '.$this->describe($fail));
+            if ($this->wants('create_202_replayed')) {
+                $replay = $this->create('[succeed] replay (same key, same body)', $succeedBody, $succeedKey);
+                $this->expect('create_202_replayed', 'replay', $replay, fn (array $r): bool => $r['status'] === 202);
+                $this->line(sprintf(
+                    '  replay: Idempotent-Replayed header = %s; same generation as the original: %s',
+                    $this->header($replay, 'Idempotent-Replayed') ?? '(absent)',
+                    $succeedId !== null && $this->generationId($replay) === $succeedId ? 'yes' : 'no',
+                ));
+            }
+        }
 
-        $duplicate = $this->create('[duplicate] create', $this->generationBody('[duplicate] A plain green cone'), (string) Str::uuid());
-        $this->save('call_duplicate_create', $duplicate);
-        $duplicateId = $this->generationId($duplicate);
-        $this->line('  [duplicate] create: '.$this->describe($duplicate));
+        if ($this->wants('get_failed', 'webhook_failed')) {
+            $fail = $this->create('[fail] create', $this->generationBody('[fail] A plain blue sphere'), (string) Str::uuid());
+            $this->save('call_fail_create', $fail);
+            $failId = $this->generationId($fail);
+            $this->line('  [fail] create: '.$this->describe($fail));
+        }
 
-        $blocked = $this->create('[blocked] create', $this->generationBody('[blocked] A plain yellow cylinder'), (string) Str::uuid());
-        $this->expect('create_400_policy', '[blocked] create', $blocked, fn (array $r): bool => $r['status'] === 400);
+        if ($this->only === null) {
+            $duplicate = $this->create('[duplicate] create', $this->generationBody('[duplicate] A plain green cone'), (string) Str::uuid());
+            $this->save('call_duplicate_create', $duplicate);
+            $duplicateId = $this->generationId($duplicate);
+            $this->line('  [duplicate] create: '.$this->describe($duplicate));
+        }
 
-        $overloaded = $this->create('[overloaded] create', $this->generationBody('[overloaded] A plain white torus'), (string) Str::uuid());
-        $this->expect('create_503', '[overloaded] create', $overloaded, fn (array $r): bool => $r['status'] === 503);
+        if ($this->wants('create_400_policy')) {
+            $blocked = $this->create('[blocked] create', $this->generationBody('[blocked] A plain yellow cylinder'), (string) Str::uuid());
+            $this->expect('create_400_policy', '[blocked] create', $blocked, fn (array $r): bool => $r['status'] === 400);
+            $blockedId = $this->generationId($blocked);
+        }
+
+        if ($this->wants('create_503')) {
+            $overloaded = $this->create('[overloaded] create', $this->generationBody('[overloaded] A plain white torus'), (string) Str::uuid(), retry503: false);
+            $this->expect('create_503', '[overloaded] create', $overloaded, fn (array $r): bool => $r['status'] === 503);
+            $overloadedId = $this->generationId($overloaded);
+        }
 
         $tracked = array_filter([
             'succeed' => $succeedId,
             'fail' => $failId,
             'duplicate' => $duplicateId,
-            'blocked' => $this->generationId($blocked),
-            'overloaded' => $this->generationId($overloaded),
+            'blocked' => $blockedId,
+            'overloaded' => $overloadedId,
         ]);
         $finals = $this->waitForFinal($tracked);
 
-        $this->expectFinal('get_succeeded', 'succeed', 'succeeded', $finals);
-        $this->expectFinal('get_failed', 'fail', 'failed', $finals);
+        if ($this->wants('get_succeeded')) {
+            $this->expectFinal('get_succeeded', 'succeed', 'succeeded', $finals);
+        }
+
+        if ($this->wants('get_failed')) {
+            $this->expectFinal('get_failed', 'fail', 'failed', $finals);
+        }
 
         foreach ($finals as $label => $final) {
             $this->save("call_get_$label", $final);
         }
 
-        $this->concurrency();
+        if ($this->wants('create_429_concurrency')) {
+            $this->concurrency();
+        }
 
-        $list = $this->call('list page', 'GET', '/v1/generations', query: ['limit' => 5]);
-        $this->expect('list_page', 'GET /v1/generations?limit=5', $list, fn (array $r): bool => $r['status'] === 200);
+        if ($this->wants('list_page')) {
+            $list = $this->call('list page', 'GET', '/v1/generations', query: ['limit' => 5]);
+            $this->expect('list_page', 'GET /v1/generations?limit=5', $list, fn (array $r): bool => $r['status'] === 200);
+        }
 
-        $usageQuery = $this->usageQuery();
-        $usage = $this->call('usage', 'GET', '/v1/usage', query: $usageQuery);
-        $this->expect('usage', 'GET /v1/usage'.($usageQuery === [] ? '' : '?'.http_build_query($usageQuery)), $usage, fn (array $r): bool => $r['status'] === 200);
+        if ($this->wants('usage')) {
+            $usageQuery = $this->usageQuery();
+            $usage = $this->call('usage', 'GET', '/v1/usage', query: $usageQuery);
+            $this->expect('usage', 'GET /v1/usage'.($usageQuery === [] ? '' : '?'.http_build_query($usageQuery)), $usage, fn (array $r): bool => $r['status'] === 200);
+        }
 
-        $this->rateBurst();
+        if ($this->wants('create_429_rate')) {
+            $this->rateBurst();
+        }
 
-        $this->webhooks($succeedId, $failId);
+        if ($this->wants('webhook_processing', 'webhook_succeeded', 'webhook_failed', 'webhook_ping')) {
+            $this->webhooks($succeedId, $failId);
+        }
     }
 
     private function preflight(): void
@@ -321,21 +387,58 @@ final class Recorder
 
     private function rateBurst(): void
     {
-        for ($i = 1; $i <= self::RATE_BURST_MAX; $i++) {
-            $response = $this->call('rate burst', 'GET', '/v1/generations', query: ['limit' => 1], retry429: false, pace: false);
+        $count = self::RATE_BURST_REQUESTS;
+        $baseUrl = (string) config('pixelforge.base_url');
+        $results = Http::pool(function (Pool $pool) use ($count, $baseUrl): array {
+            $requests = [];
 
-            if ($response['status'] === 429) {
-                $this->line("  rate burst: 429 after $i requests.");
-                $this->expect('create_429_rate', "rate burst request $i", $response, fn (array $r): bool => $this->errorCode($r) === 'rate_limit_exceeded');
-                $wait = $this->retryAfter($response, 0);
-                $this->line("  waiting $wait s (Retry-After).");
-                sleep($wait);
+            for ($i = 0; $i < $count; $i++) {
+                $requests[] = $this->configure($pool->as((string) $i)->baseUrl($baseUrl), true)->get('/v1/generations', ['limit' => 1]);
+            }
 
-                return;
+            return $requests;
+        });
+        $this->requests += $count;
+        $this->lastRequestAt = microtime(true);
+
+        $limited = 0;
+        $failed = 0;
+        $first = null;
+
+        for ($i = 0; $i < $count; $i++) {
+            $result = $results[$i] ?? null;
+
+            if (! $result instanceof Response) {
+                $failed++;
+
+                continue;
+            }
+
+            if ($result->status() !== 429) {
+                continue;
+            }
+
+            $limited++;
+            $recording = $this->recording("rate burst request $i", 'GET', '/v1/generations', ['limit' => 1], null, null, $result, 1);
+
+            if ($first === null && $this->errorCode($recording) === 'rate_limit_exceeded') {
+                $first = [$i, $recording];
             }
         }
 
-        $this->results['create_429_rate'] = 'NOT produced: no 429 after '.self::RATE_BURST_MAX.' list requests.';
+        $this->line("  rate burst: sent $count concurrent requests, $limited returned 429, $failed failed without a response.");
+
+        if ($first === null) {
+            $this->results['create_429_rate'] = "NOT produced: no rate_limit_exceeded 429 among $count concurrent list requests.";
+
+            return;
+        }
+
+        [$index, $response] = $first;
+        $this->expect('create_429_rate', "rate burst request $index", $response, fn (array $r): bool => $this->errorCode($r) === 'rate_limit_exceeded');
+        $wait = $this->retryAfter($response, 0);
+        $this->line("  waiting $wait s (Retry-After).");
+        sleep($wait);
     }
 
     private function webhooks(?string $succeedId, ?string $failId): void
@@ -343,13 +446,16 @@ final class Recorder
         $this->line('Waiting up to '.self::WEBHOOK_WAIT_SECONDS.' s for webhook deliveries. If the Pixelforge dashboard can send a test (ping) delivery to this webhook, send one now.');
         $deadline = time() + self::WEBHOOK_WAIT_SECONDS;
         $requiredAt = null;
+        $core = array_values(array_filter(['webhook_processing', 'webhook_succeeded', 'webhook_failed'], fn (string $fixture): bool => $this->wants($fixture)));
+        $pingWanted = $this->wants('webhook_ping');
 
         do {
             $chosen = $this->chooseWebhooks($succeedId, $failId);
-            $required = isset($chosen['webhook_processing'], $chosen['webhook_succeeded'], $chosen['webhook_failed']);
+            $required = array_all($core, fn (string $fixture): bool => isset($chosen[$fixture]));
             $requiredAt ??= $required ? time() : null;
+            $pingDone = ! $pingWanted || isset($chosen['webhook_ping']) || ($core !== [] && $required && time() >= $requiredAt + self::PING_GRACE_SECONDS);
 
-            if ($required && (isset($chosen['webhook_ping']) || time() >= $requiredAt + self::PING_GRACE_SECONDS)) {
+            if ($required && $pingDone) {
                 break;
             }
 
@@ -363,6 +469,10 @@ final class Recorder
         $this->line('  captured deliveries by type: '.($counts === [] ? 'none' : http_build_query($counts, arg_separator: ', ')));
 
         foreach (['webhook_processing' => 'generation.processing', 'webhook_succeeded' => 'generation.succeeded', 'webhook_failed' => 'generation.failed', 'webhook_ping' => 'ping'] as $fixture => $type) {
+            if (! $this->wants($fixture)) {
+                continue;
+            }
+
             if (! isset($chosen[$fixture])) {
                 $this->results[$fixture] = "NOT produced: no $type delivery captured.";
 
@@ -509,13 +619,13 @@ final class Recorder
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
-    private function create(string $label, array $body, string $key, bool $retry429 = true): array
+    private function create(string $label, array $body, string $key, bool $retry429 = true, bool $retry503 = true): array
     {
         if ($this->generations >= self::MAX_GENERATIONS) {
             throw new RuntimeException('Generation cap reached ('.self::MAX_GENERATIONS.") before $label.");
         }
 
-        $created = $this->call($label, 'POST', '/v1/generations', json: $body, idempotencyKey: $key, retry429: $retry429);
+        $created = $this->call($label, 'POST', '/v1/generations', json: $body, idempotencyKey: $key, retry429: $retry429, retry503: $retry503);
 
         if ($created['status'] === 202 && strtolower((string) $this->header($created, 'Idempotent-Replayed')) !== 'true') {
             $this->generations++;
@@ -552,6 +662,7 @@ final class Recorder
         bool $authenticated = true,
         bool $retry429 = true,
         bool $pace = true,
+        bool $retry503 = true,
     ): array {
         $options = array_filter(['query' => $query, 'json' => $json], fn (?array $value): bool => $value !== null && $value !== []);
 
@@ -573,28 +684,31 @@ final class Recorder
 
             $recording = $this->recording($label, $method, $path, $query, $json, $idempotencyKey, $response, $attempt + 1);
 
-            if ($response->status() !== 429 || ! $retry429 || $attempt >= self::MAX_429_RETRIES) {
+            $status = $response->status();
+            $retryable = ($status === 429 && $retry429) || ($status === 503 && $retry503);
+
+            if (! $retryable || $attempt >= self::MAX_RETRIES) {
                 return $recording;
             }
 
             $wait = $this->retryAfter($recording, $attempt);
-            $this->line("  $label: HTTP 429 (".$this->errorCode($recording)."), retrying with the same Idempotency-Key in $wait s.");
+            $this->line("  $label: HTTP $status (".$this->errorCode($recording)."), retrying with the same Idempotency-Key in $wait s.");
             sleep($wait);
         }
     }
 
     private function client(bool $authenticated, ?string $idempotencyKey): PendingRequest
     {
-        $client = Http::baseUrl((string) config('pixelforge.base_url'))
-            ->acceptJson()
-            ->timeout(15)
-            ->connectTimeout(5);
-
-        if ($authenticated) {
-            $client = $client->withToken((string) config('pixelforge.labels.dev.key'));
-        }
+        $client = $this->configure(Http::baseUrl((string) config('pixelforge.base_url')), $authenticated);
 
         return $idempotencyKey === null ? $client : $client->withHeaders(['Idempotency-Key' => $idempotencyKey]);
+    }
+
+    private function configure(PendingRequest $client, bool $authenticated): PendingRequest
+    {
+        $client = $client->acceptJson()->timeout(15)->connectTimeout(5);
+
+        return $authenticated ? $client->withToken((string) config('pixelforge.labels.dev.key')) : $client;
     }
 
     /**
@@ -726,13 +840,18 @@ final class Recorder
         $this->line('Expected fixtures:');
         $missing = 0;
 
-        foreach (Scrubber::FIXTURES as $fixture) {
+        foreach ($this->only === null ? Scrubber::FIXTURES : array_intersect(Scrubber::FIXTURES, $this->only) as $fixture) {
             $result = $this->results[$fixture] ?? 'NOT produced: not reached.';
             $missing += str_starts_with($result, 'NOT') ? 1 : 0;
             $this->line("  $fixture: $result");
         }
 
-        $this->line('  synthetic, not recorded: '.implode(', ', self::SYNTHETIC));
+        if ($this->only === null) {
+            $this->line('  synthetic, not recorded: '.implode(', ', self::SYNTHETIC));
+        } else {
+            $this->line('  not in this run: '.implode(', ', array_diff(Scrubber::FIXTURES, $this->only)).'.');
+        }
+
         $this->line(sprintf('Generations created: %d (cap %d). Requests sent: %d.', $this->generations, self::MAX_GENERATIONS, $this->requests));
         $this->line('Raw recordings: storage/recordings/raw/ (git-ignored; real IDs and signed URLs). Next: make scrub.');
 

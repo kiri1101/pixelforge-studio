@@ -62,12 +62,12 @@ record:
 	  printf 'Press Enter once it is saved (Ctrl+C to stop; nothing has been sent to Pixelforge yet)... '; read -r _ < /dev/tty; \
 	fi; \
 	printf '%s' "$$url" > storage/recordings/tunnel-url; \
-	$(TUNNEL) run --rm --build --use-aliases -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -e RECORD_USAGE_QUERY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" --entrypoint php app scripts/record.php; status=$$?; $(TUNNEL) rm -sf tunnel; exit $$status
+	$(TUNNEL) run --rm --build --use-aliases -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -e RECORD_USAGE_QUERY -e RECORD_ONLY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" --entrypoint php app scripts/record.php; status=$$?; $(TUNNEL) rm -sf tunnel; exit $$status
 
 scrub:
 	mkdir -p tests/Fixtures/pixelforge
 	@url="$${RECORD_TUNNEL_URL:-$$(cat storage/recordings/tunnel-url 2>/dev/null)}"; \
-	$(COMPOSE) run --rm --build --no-deps -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
+	$(COMPOSE) run --rm --build --no-deps -e PIXELFORGE_DEV_KEY -e PIXELFORGE_DEV_SECRET -e RECORD_TUNNEL_URL="$$url" -e RECORD_ONLY -v "$$(pwd)/storage/recordings:/var/www/html/storage/recordings" -v "$$(pwd)/tests/Fixtures:/var/www/html/tests/Fixtures" --entrypoint php app scripts/scrub.php storage/recordings/raw tests/Fixtures/pixelforge
 
 check-pf-image:
 	$(COMPOSE) run --rm --build -e PIXELFORGE_FAKE=false -e PIXELFORGE_DEV_KEY -v "$$(pwd)/docs:/var/www/html/docs" --entrypoint php app scripts/check-pf-image.php
