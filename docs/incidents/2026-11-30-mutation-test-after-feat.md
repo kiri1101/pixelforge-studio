@@ -17,7 +17,7 @@
   - **A bug found while proving it:** the first version printed the finding but reported "0 finding(s)", because section 5 had been inserted after the line that computed the total. A batch whose only problem was a late test would have **passed**. The total now comes from a counter file written by every finding. A self-test case ("a late test alone is counted and fails the gate") pins it.
   - **Self-test: 26 passed, 0 failed.** Five deliberate breaks of the gate each make it fail: the late-test finding disabled; the counter removed; class names from the diff ignored; class names from the changed file ignored; `chore` stubs counted as code. Three of these went **uncaught at first**, until their self-test cases were made independent of the real repository and of each other.
 
-## Owner rulings needed (Claude's recommendations)
+## Owner rulings (decided 2026-11-30: "1–3 as recommended")
 1. **The remedy: accept the controller's proposal.**
    - A fresh agent pastes the late test's verbatim failing output against both mutants. History isn't rewritten, so the order stays visible.
    - From now on, **mutation runs on uncommitted code**. If a survivor needs a test, only that test is committed (`test:`) and gated, while the implementation stays uncommitted (stashed) until the gate passes.
@@ -27,7 +27,7 @@
 ## Action items
 | # | Action | Owner | Status |
 |---|---|---|---|
-| L1 | Rule on 1–3 | Owner | open |
-| L2 | Verbatim RED for `ef785f4` against both mutants | Agent | open, after L1 |
-| L3 | Handoff rule 3: mutation on uncommitted code; survivor tests gated before `feat:`; the RED definition for "throws on an accepted value" | Claude | open, after L1 |
+| L1 | Rule on 1–3 | Owner | done 2026-11-30 |
+| L2 | Verbatim RED for `ef785f4` against both mutants | Agent | open (Batch D resume, part 2, item 1) |
+| L3 | Handoff rule 3: mutation on uncommitted code; survivor tests gated before `feat:`; the RED definition for "throws on an accepted value" | Claude | done 2026-11-30 |
 | L4 | Gate section 5 (ORDER-LATE), the counter fix, and their self-tests | Claude | done 2026-11-30 |
