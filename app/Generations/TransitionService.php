@@ -26,7 +26,21 @@ final class TransitionService
      */
     public function submit(array $attributes): Generation
     {
-        return new Generation;
+        return DB::transaction(function () use ($attributes): Generation {
+            $generation = new Generation;
+            $generation->forceFill($attributes + ['status' => Status::Pending]);
+            $generation->save();
+
+            AuditLog::evidence('generation.transition', [
+                'from' => null,
+                'to' => Status::Pending->value,
+                'via' => 'submit',
+                'prompt' => $generation->prompt,
+                'reference_images' => $generation->reference_images,
+            ], $generation->id);
+
+            return $generation;
+        });
     }
 
     public function apply(string $generationId, TransitionRequest $r): Generation
