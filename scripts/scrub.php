@@ -72,9 +72,11 @@ final class Scrubber
     /**
      * @param  array<string, array{status?: int|null, headers?: array<string, string|list<string>>, raw_body?: string}>  $recordings
      * @param  array<string, mixed>  $environment
+     * @param  array<string, int>  $counters
+     * @param  list<string>|null  $only
      * @return array<string, array{status: int|null, headers: array<string, string>, body: mixed, raw_body: string}>
      */
-    public static function fixtures(array $recordings, array $environment = []): array
+    public static function fixtures(array $recordings, array $environment = [], array $counters = [], ?array $only = null): array
     {
         ksort($recordings);
 
