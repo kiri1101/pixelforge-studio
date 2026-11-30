@@ -27,7 +27,7 @@ test('strips_signature_from_signed_image_url', function () {
 
     expect($out['image_url'])->toBe('https://cdn.x/i/abc.png');
     expect($out['outer']['IMAGE_URL'])->toBe('http://cdn.y/a/b.png');
-    expect($out['other'])->toBe('https://cdn.x/i/abc.png');
+    expect($out['other'])->toBe('https://cdn.x/i/abc.png?sig=1');
 });
 
 test('image_url_without_a_parseable_host_is_replaced', function () {
@@ -62,20 +62,38 @@ test('image_url_without_a_path_keeps_only_scheme_and_host', function () {
     expect((new Redactor)->redact(['image_url' => 'https://cdn.x?sig=1']))->toBe(['image_url' => 'https://cdn.x']);
 });
 
-test('strips_query_from_urls_under_any_key_and_inside_text', function () {
-    $out = (new Redactor)->redact([
-        'reference' => 'https://cdn.x/r/a.png?sig=1&exp=2',
-        'list' => ['http://u:p@h.y:81/p/q.png?k=v#f', 'plain'],
-        'note' => 'see https://cdn.x/a.png?sig=1&exp=2 now',
-        'nested' => ['deep' => ['url' => 'https://cdn.z/a/b?x=1']],
-    ]);
+test('prompt_and_reference_urls_survive_in_evidence', function () {
+    $payload = ['label' => 'dev', 'body' => ['prompt' => 'draw https://x.test/a?b=1 now', 'reference_images' => ['https://r.test/a.png?v=2']]];
 
-    expect($out)->toBe([
-        'reference' => 'https://cdn.x/r/a.png',
-        'list' => ['http://h.y/p/q.png', 'plain'],
-        'note' => 'see https://cdn.x/a.png now',
-        'nested' => ['deep' => ['url' => 'https://cdn.z/a/b']],
-    ]);
+    expect((new Redactor)->redact($payload))->toBe($payload);
+});
+
+test('echoed_prompt_and_reference_images_survive_inside_a_generation_object', function () {
+    $out = (new Redactor)->redact(['object' => 'generation', 'prompt' => 'https://x.test/a?b=1', 'reference_images' => ['https://r.test/a.png?v=2'], 'image_url' => 'https://cdn.x/i/a.png?sig=1']);
+
+    expect($out)->toBe(['object' => 'generation', 'prompt' => 'https://x.test/a?b=1', 'reference_images' => ['https://r.test/a.png?v=2'], 'image_url' => 'https://cdn.x/i/a.png']);
+});
+
+test('url_fields_inside_provider_objects_lose_their_query', function () {
+    $generation = (new Redactor)->redact(['object' => 'generation', 'thumbnail_url' => 'https://cdn.x/t/a.png?sig=1#f']);
+    $event = (new Redactor)->redact(['object' => 'event', 'data' => ['object' => ['object' => 'generation', 'thumbnail_url' => 'http://u:p@cdn.y:81/t/b.png?sig=2']]]);
+    $list = (new Redactor)->redact(['object' => 'list', 'data' => [['object' => 'generation', 'id' => 'g1'], ['object' => 'generation', 'thumbnail_url' => 'https://cdn.z/t/c.png?sig=3']]]);
+
+    expect($generation['thumbnail_url'])->toBe('https://cdn.x/t/a.png');
+    expect($event['data']['object']['thumbnail_url'])->toBe('http://cdn.y/t/b.png');
+    expect($list['data'][1]['thumbnail_url'])->toBe('https://cdn.z/t/c.png');
+});
+
+test('free_text_urls_inside_provider_objects_are_kept', function () {
+    $payload = ['object' => 'generation', 'error' => ['message' => 'fetch of https://x.test/a?b=1 failed']];
+
+    expect((new Redactor)->redact($payload))->toBe($payload);
+});
+
+test('url_fields_outside_provider_objects_are_kept', function () {
+    $payload = ['note_url' => 'https://x.test/a?b=1'];
+
+    expect((new Redactor)->redact($payload))->toBe($payload);
 });
 
 test('no_recorded_fixture_url_keeps_a_query_after_redaction', function () {
