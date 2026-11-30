@@ -403,6 +403,7 @@ final class Recorder
 
         $limited = 0;
         $failed = 0;
+        $overloaded = [];
         $first = null;
 
         for ($i = 0; $i < $count; $i++) {
@@ -410,6 +411,12 @@ final class Recorder
 
             if (! $result instanceof Response) {
                 $failed++;
+
+                continue;
+            }
+
+            if ($result->status() === 503) {
+                $overloaded[$i] = $result;
 
                 continue;
             }
@@ -426,7 +433,15 @@ final class Recorder
             }
         }
 
-        $this->line("  rate burst: sent $count concurrent requests, $limited returned 429, $failed failed without a response.");
+        $this->line("  rate burst: sent $count concurrent requests, $limited returned 429, ".count($overloaded)." returned 503, $failed failed without a response.");
+
+        foreach ($first === null ? $overloaded : [] as $i => $result) {
+            $first = $this->retryBurstRequest($i, $result);
+
+            if ($first !== null) {
+                break;
+            }
+        }
 
         if ($first === null) {
             $this->results['create_429_rate'] = "NOT produced: no rate_limit_exceeded 429 among $count concurrent list requests.";
@@ -439,6 +454,32 @@ final class Recorder
         $wait = $this->retryAfter($response, 0);
         $this->line("  waiting $wait s (Retry-After).");
         sleep($wait);
+    }
+
+    /**
+     * @return array{int, array<string, mixed>}|null
+     */
+    private function retryBurstRequest(int $index, Response $result): ?array
+    {
+        $recording = $this->recording("rate burst request $index", 'GET', '/v1/generations', ['limit' => 1], null, null, $result, 1);
+
+        for ($attempt = 0; $attempt < self::MAX_RETRIES && $recording['status'] === 503; $attempt++) {
+            $wait = $this->retryAfter($recording, $attempt);
+            $this->line("  rate burst request $index: HTTP 503 (".$this->errorCode($recording)."), retrying in $wait s.");
+            sleep($wait);
+
+            $this->requests++;
+
+            try {
+                $response = $this->client(true, null)->get('/v1/generations', ['limit' => 1]);
+            } catch (Throwable) {
+                return null;
+            }
+
+            $recording = $this->recording("rate burst request $index", 'GET', '/v1/generations', ['limit' => 1], null, null, $response, $attempt + 2);
+        }
+
+        return $recording['status'] === 429 && $this->errorCode($recording) === 'rate_limit_exceeded' ? [$index, $recording] : null;
     }
 
     private function webhooks(?string $succeedId, ?string $failId): void
@@ -474,7 +515,7 @@ final class Recorder
             }
 
             if (! isset($chosen[$fixture])) {
-                $this->results[$fixture] = "NOT produced: no $type delivery captured.";
+                $this->results[$fixture] = "NOT produced: no $type delivery for the tracked generation captured.";
 
                 continue;
             }
@@ -500,24 +541,16 @@ final class Recorder
         $chosen = [];
 
         foreach ($wanted as $fixture => [$type, $id]) {
-            $fallback = null;
-
             foreach ($this->deliveries() as $delivery) {
                 if ($this->eventType($delivery) !== $type) {
                     continue;
                 }
 
-                if ($id === null || data_get($this->decoded($delivery), 'data.object.id') === $id) {
+                if ($fixture === 'webhook_ping' || ($id !== null && data_get($this->decoded($delivery), 'data.object.id') === $id)) {
                     $chosen[$fixture] = [$delivery, ''];
 
                     continue 2;
                 }
-
-                $fallback ??= [$delivery, ' (for another generation than the recorded GET)'];
-            }
-
-            if ($fallback !== null) {
-                $chosen[$fixture] = $fallback;
             }
         }
 
