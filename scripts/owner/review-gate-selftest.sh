@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-gate="$(dirname "$0")/review-gate.sh"
+gate="$(cd "$(dirname "$0")" && pwd)/review-gate.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 email="$(git config user.email)"
@@ -50,6 +50,33 @@ Subject: [PATCH] feat: thing
 +| new | pin |
 EOF
 
+cat > "$work/dirty/patches/0002-feat.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH 2/3] feat(scripts): numbering that only exists in this diff
+--- a/scripts/gate-selftest-only.php
++++ b/scripts/gate-selftest-only.php
+@@ -0,0 +1 @@
++final class DiffOnlyNumbering { public function run() {} }
+EOF
+
+cat > "$work/dirty/patches/0003-late-test.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH 3/3] test(scripts): an empty RECORD_ONLY writes every fixture
+--- a/tests/Unit/Fixtures/ScrubTest.php
++++ b/tests/Unit/Fixtures/ScrubTest.php
+@@ -0,0 +1 @@
++test('empty only', fn () => expect(DiffOnlyNumbering::run([], []))->toBe(0));
+EOF
+
+cat > "$work/clean/patches/0000-stub.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH] chore(money): stub Cost
+--- a/app/Money/Cost.php
++++ b/app/Money/Cost.php
+@@ -0,0 +1 @@
++final class Cost { public static function of(string \$v): string { return ''; } }
+EOF
+
 cat > "$work/clean/report.md" <<'EOF'
 ## RED
 `vendor/bin/pest --filter=Money`: Failed asserting that '0.373875' is identical to '0.000000'.
@@ -79,6 +106,27 @@ Subject: [PATCH] feat: money
 +final class Cost {}
 EOF
 
+mkdir -p "$work/lateonly/patches" "$work/lateonly/repo/scripts"
+printf '<?php\n\nfinal class LateThing\n{\n}\n' > "$work/lateonly/repo/scripts/late.php"
+cat > "$work/lateonly/patches/0001-feat.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH 1/2] fix(scripts): late thing counts
+--- a/scripts/late.php
++++ b/scripts/late.php
+@@ -1 +1 @@
++    private int \$n = 0;
+EOF
+cat > "$work/lateonly/patches/0002-test.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH 2/2] test(scripts): late thing starts at zero
+--- a/tests/Unit/LateTest.php
++++ b/tests/Unit/LateTest.php
+@@ -0,0 +1 @@
++test('zero', fn () => expect((new LateThing)->n())->toBe(0));
+EOF
+printf 'Nothing to report.\n' > "$work/lateonly/report.md"
+lateonly=$(cd "$work/lateonly/repo" && bash "$gate" "$work/lateonly/patches" "$work/lateonly/report.md" 2>&1); lateonly_exit=$?
+
 dirty=$(bash "$gate" "$work/dirty/patches" "$work/dirty/report.md" 2>&1); dirty_exit=$?
 clean=$(bash "$gate" "$work/clean/patches" "$work/clean" 2>&1); clean_exit=$?
 
@@ -95,9 +143,11 @@ expect "explanatory comment" COMMENT some "$dirty"
 expect "check-disabling directive" DIRECTIVE some "$dirty"
 expect "float or round in app/" MONEY some "$dirty"
 expect "tests and implementation in one commit" ORDER some "$dirty"
+expect "test-only commit after the feat it covers" ORDER-LATE some "$dirty"
+if [ "$lateonly_exit" -ne 0 ] && printf '%s\n' "$lateonly" | grep -qE '== [1-9][0-9]* finding'; then pass=$((pass + 1)); echo "ok    a late test alone is counted and fails the gate"; else fail=$((fail + 1)); echo "FAIL  a late test alone: exit $lateonly_exit"; printf '%s\n' "$lateonly" | grep -E 'ORDER-LATE|finding'; fi
 [ "$dirty_exit" -ne 0 ] && { pass=$((pass + 1)); echo "ok    dirty input exits non-zero"; } || { fail=$((fail + 1)); echo "FAIL  dirty input exited 0"; }
 
-for tag in RAISE HOLLOW-RED AUTHOR PROTECTED COMMENT DIRECTIVE MONEY ORDER; do
+for tag in RAISE HOLLOW-RED AUTHOR PROTECTED COMMENT DIRECTIVE MONEY ORDER ORDER-LATE; do
   expect "clean input: no $tag" "$tag" none "$clean"
 done
 [ "$clean_exit" -eq 0 ] && { pass=$((pass + 1)); echo "ok    clean input exits 0"; } || { fail=$((fail + 1)); echo "FAIL  clean input exited $clean_exit"; printf '%s\n' "$clean"; }

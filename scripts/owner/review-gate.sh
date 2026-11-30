@@ -8,12 +8,11 @@ fi
 
 patches="$1"; shift
 reports=("$@")
-out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
-exec 3>&1 1> >(tee "$out" >&3)
+count="$(mktemp)"
+trap 'rm -f "$count"' EXIT
 
 section() { printf '\n== %s\n' "$1"; }
-hit() { printf '  [%s] %s\n' "$1" "$2"; }
+hit() { printf '  [%s] %s\n' "$1" "$2"; printf 'x\n' >> "$count"; }
 
 report_files() {
   for r in "${reports[@]}"; do
@@ -67,8 +66,34 @@ for p in "$patches"/*.patch; do
   fi
 done
 
-exec 1>&3
-sleep 0.2
-findings=$(grep -c '^  \[' "$out")
+section "5. Tests that arrive after the code they cover (rule 3, INC-17)"
+changed=""
+for p in "$patches"/*.patch; do
+  [ -e "$p" ] || continue
+  name="$(basename "$p")"
+  type="$(grep -m1 '^Subject:' "$p" | sed -E 's/^Subject: (\[PATCH[^]]*\] )?//' | grep -oE '^[a-z]+')"
+  impl=$(grep -cE '^\+\+\+ b/(app|scripts|database)/' "$p")
+  tests=$(grep -cE '^\+\+\+ b/tests/' "$p")
+  if [ "$impl" -eq 0 ] && [ "$tests" -gt 0 ] && [ -n "$changed" ]; then
+    body="$(grep -E '^(\+\+\+ b/|\+)' "$p")"
+    printf '%s\n' "$changed" | while IFS='|' read -r ident origin; do
+      [ -n "$ident" ] || continue
+      if printf '%s\n' "$body" | grep -qwF "$ident"; then
+        hit ORDER-LATE "$name: test-only commit after $origin, which changed $ident; this test reached the RED gate after the code"
+        break
+      fi
+    done
+  fi
+  case "$type" in feat|fix|refactor|perf)
+    for f in $(grep -oE '^\+\+\+ b/(app|scripts|database)/[^ ]+\.php' "$p" | sed 's#^+++ b/##'); do
+      changed="$changed$(basename "$f" .php)|$name"$'\n'
+      for c in $( { grep -oE '^\+.*\b(class|enum|trait|interface) [A-Z][A-Za-z0-9_]*' "$p"; [ -f "$f" ] && grep -oE '\b(class|enum|trait|interface) [A-Z][A-Za-z0-9_]*' "$f"; } | grep -oE '[A-Z][A-Za-z0-9_]*$' | sort -u); do
+        changed="$changed$c|$name"$'\n'
+      done
+    done;;
+  esac
+done
+
+findings=$(grep -c . "$count")
 printf '\n== %d finding(s). Every one is raised to the owner with a ruling before any code review.\n' "$findings"
 [ "$findings" -eq 0 ]
