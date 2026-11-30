@@ -8,6 +8,7 @@ use App\Pixelforge\RequestBudget;
 use App\Pixelforge\ResponseKind;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -297,4 +298,50 @@ test('response_evidence_records_every_budget_header', function () {
 
 afterEach(function () {
     CarbonImmutable::setTestNow();
+});
+
+function recordedReply(string $name): PromiseInterface
+{
+    $fixture = json_decode((string) file_get_contents(base_path("tests/Fixtures/pixelforge/{$name}.json")), true, 512, JSON_THROW_ON_ERROR);
+
+    return Http::response($fixture['raw_body'], $fixture['status'], $fixture['headers']);
+}
+
+test('retry_after_from_a_refusal_blocks_the_label_budget', function (string $fixture, int $retryAfter) {
+    CarbonImmutable::setTestNow('2026-11-27T12:00:00Z');
+    Http::fake(['*' => recordedReply($fixture)]);
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    expect((new RequestBudget)->secondsUntilAvailable('dev'))->toBeGreaterThanOrEqual($retryAfter);
+})->with([
+    'overloaded' => ['create_503', 2],
+    'concurrency limit' => ['create_429_concurrency', 5],
+]);
+
+test('create_uses_a_ten_second_timeout', function () {
+    $timeout = null;
+    Http::fake(function ($request, array $options) use (&$timeout) {
+        $timeout = $options['timeout'] ?? null;
+
+        return Http::response('{"id":"gen_fake1","status":"queued"}', 202);
+    });
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    expect($timeout)->toBe(10);
+});
+
+test('header_limit_reaches_the_budget', function () {
+    CarbonImmutable::setTestNow('2026-11-27T12:00:00Z');
+    Http::fake(['*' => Http::response('{"id":"gen_fake1","status":"queued"}', 202, ['X-RateLimit-Limit' => '30'])]);
+    $budget = new RequestBudget;
+
+    app(PixelforgeClient::class)->create($this->generation);
+
+    $granted = 0;
+    while ($granted < 100 && $budget->acquire('dev', 'reconcile')) {
+        $granted++;
+    }
+    expect($granted)->toBe(29);
 });
