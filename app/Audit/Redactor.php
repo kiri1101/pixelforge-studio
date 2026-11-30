@@ -12,6 +12,16 @@ final class Redactor
      */
     public function redact(array $data): array
     {
+        return $this->walk($data, false, false);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    private function walk(array $data, bool $provider, bool $verbatim): array
+    {
+        $provider = $provider || is_string($data['object'] ?? null);
         $out = [];
 
         foreach ($data as $key => $value) {
@@ -19,16 +29,17 @@ final class Redactor
                 continue;
             }
 
-            $out[$key] = $this->value($key, $value);
+            $keeps = $verbatim || (is_string($key) && in_array($key, ['prompt', 'reference_images'], true));
+            $out[$key] = $this->value($key, $value, $provider, $keeps);
         }
 
         return $out;
     }
 
-    private function value(int|string $key, mixed $value): mixed
+    private function value(int|string $key, mixed $value, bool $provider, bool $verbatim): mixed
     {
         if (is_array($value)) {
-            return $this->redact($value);
+            return $this->walk($value, $provider, $verbatim);
         }
 
         if (! is_string($value)) {
@@ -41,11 +52,11 @@ final class Redactor
             return $this->stripUrl($value);
         }
 
-        return preg_replace_callback(
-            '#https?://[^\s"\'`<>]+#i',
-            fn (array $m) => $this->stripUrl($m[0]),
-            $value,
-        );
+        if ($provider && ! $verbatim && preg_match('#^https?://\S+$#i', $value) === 1) {
+            return $this->stripUrl($value);
+        }
+
+        return $value;
     }
 
     private function stripUrl(string $url): string
