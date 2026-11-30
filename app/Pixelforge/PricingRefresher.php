@@ -10,7 +10,7 @@ final class PricingRefresher
 {
     public function __construct(private readonly PixelforgeClient $client) {}
 
-    public function refresh(): void
+    public function refresh(?int $timeoutSeconds = null): void
     {
         $response = $this->client->pricing();
 

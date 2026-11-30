@@ -50,7 +50,7 @@ final class PixelforgeClient
         return $this->authenticated($label, 'usage', 'GET', '/v1/usage', ['start' => $start, 'end' => $end], null, null);
     }
 
-    public function pricing(): ProviderResponse
+    public function pricing(?int $timeoutSeconds = null): ProviderResponse
     {
         return $this->send('GET', '/v1/pricing', [], null, null, null);
     }
