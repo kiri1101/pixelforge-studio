@@ -82,9 +82,10 @@ for p in "$patches"/*.patch; do
   tests=$(grep -cE '^\+\+\+ b/tests/' "$p")
   if [ "$impl" -eq 0 ] && [ "$tests" -gt 0 ] && [ -n "$changed" ]; then
     body="$(grep -E '^(\+\+\+ b/|\+)' "$p")"
+    covered="$(printf '%s\n' "$body" | grep -oE 'covers\([^)]*\)' | grep -oE '[A-Z][A-Za-z0-9_]*' | sort -u)"
     printf '%s\n' "$changed" | while IFS='|' read -r ident origin; do
       [ -n "$ident" ] || continue
-      if printf '%s\n' "$body" | grep -qwF "$ident"; then
+      if { [ -n "$covered" ] && printf '%s\n' "$covered" | grep -qxF "$ident"; } || { [ -z "$covered" ] && printf '%s\n' "$body" | grep -qwF "$ident"; }; then
         hit ORDER-LATE "$name: test-only commit after $origin, which changed $ident; this test reached the RED gate after the code"
         break
       fi

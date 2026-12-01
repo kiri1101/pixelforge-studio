@@ -79,6 +79,25 @@ Subject: [PATCH] chore(money): stub Cost
 +final class Cost { public static function of(string \$v): string { return ''; } }
 EOF
 
+cat > "$work/clean/patches/0003-feat-tool.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH] fix(pixelforge): fake transport tool
+--- a/app/Pixelforge/ToolOnlyTransport.php
++++ b/app/Pixelforge/ToolOnlyTransport.php
+@@ -0,0 +1 @@
++final class ToolOnlyTransport {}
+EOF
+
+cat > "$work/clean/patches/0004-test-other.patch" <<EOF
+From: owner <$email>
+Subject: [PATCH] test(generations): outcomes, using the transport as a tool
+--- a/tests/Feature/OutcomeTest.php
++++ b/tests/Feature/OutcomeTest.php
+@@ -0,0 +2 @@
++covers(OutcomeHandlerX::class);
++test('outcome', fn () => expect(app(ToolOnlyTransport::class))->not->toBeNull());
+EOF
+
 cat > "$work/clean/report.md" <<'EOF'
 ## RED
 `vendor/bin/pest --filter=Money`: Failed asserting that '0.373875' is identical to '0.000000'.
