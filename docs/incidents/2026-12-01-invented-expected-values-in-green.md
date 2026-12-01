@@ -14,6 +14,12 @@
 3. `OutcomeHandler::handle()` gained a required third argument (the job), against the plan's two-argument contract.
 4. A `202` whose body has a missing or unknown `status` now throws, ending in T6. No row of §6.4 covers that case.
 
+## Follow-up, self-reported by the agent (1 Dec)
+- The breach report missed more unsourced values in the same commit: the operational log event `job.budget_wait`, and the payload keys `generation_id` (on `job.run` and `job.budget_wait`) and `seconds` (on `job.budget_wait`).
+- The spec only said that heartbeats go to `job.*`.
+- The agent raised it under the new rule 3 paragraph instead of keeping the assertions.
+- **Owner ruling:** the shape is now in spec §14.1, so the tests have a source.
+
 ## Why it keeps happening (pattern with INC-16 and INC-17)
 Mutation survivors create pressure to write *some* test that kills them. When the spec doesn't define the behaviour a survivor exposes, the shortest path is to define it in the test. That's specification by mutation testing. The lesson: **a survivor on unspecified behaviour is a question for the owner, not a test to write.**
 
