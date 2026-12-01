@@ -50,9 +50,9 @@ final class PixelforgeClient
         return $this->authenticated($label, 'usage', 'GET', '/v1/usage', ['start' => $start, 'end' => $end], null, null);
     }
 
-    public function pricing(): ProviderResponse
+    public function pricing(?int $timeoutSeconds = null): ProviderResponse
     {
-        return $this->send('GET', '/v1/pricing', [], null, null, null);
+        return $this->send('GET', '/v1/pricing', [], null, null, null, $timeoutSeconds);
     }
 
     /**
@@ -103,7 +103,7 @@ final class PixelforgeClient
      * @param  array<string, mixed>  $query
      * @param  array<string, mixed>|null  $payload
      */
-    private function send(string $method, string $path, array $query, ?array $payload, ?string $key, ?string $idempotencyKey): ProviderResponse
+    private function send(string $method, string $path, array $query, ?array $payload, ?string $key, ?string $idempotencyKey, ?int $timeoutSeconds = null): ProviderResponse
     {
         if (config('pixelforge.fake')) {
             $raw = $this->fake->send($method, $path);
@@ -111,7 +111,7 @@ final class PixelforgeClient
             return $this->interpret($method, $raw['status'], array_change_key_case($raw['headers']), $raw['body']);
         }
 
-        $request = Http::timeout(self::TIMEOUT_SECONDS)->acceptJson()->withoutRedirecting();
+        $request = Http::timeout($timeoutSeconds ?? self::TIMEOUT_SECONDS)->acceptJson()->withoutRedirecting();
 
         if ($key !== null) {
             $request = $request->withToken($key);

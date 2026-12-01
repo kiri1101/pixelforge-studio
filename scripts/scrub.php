@@ -150,7 +150,15 @@ final class Scrubber
             echo "wrote $name.json".PHP_EOL;
         }
 
-        $missing = array_diff(self::FIXTURES, array_keys($fixtures));
+        $named = self::named($environment['RECORD_ONLY'] ?? null);
+        $expected = $named === null ? self::FIXTURES : array_intersect(self::FIXTURES, $named);
+
+        if ($named !== null) {
+            $skipped = array_diff(self::FIXTURES, $named);
+            echo 'not in this run: '.($skipped === [] ? 'none' : implode(', ', $skipped)).'.'.PHP_EOL;
+        }
+
+        $missing = array_diff($expected, array_keys($fixtures));
         echo 'missing: '.($missing === [] ? 'none' : implode(', ', $missing)).'.'.PHP_EOL;
 
         $checked = array_keys(self::secrets($environment));

@@ -10,9 +10,9 @@ final class PricingRefresher
 {
     public function __construct(private readonly PixelforgeClient $client) {}
 
-    public function refresh(): void
+    public function refresh(?int $timeoutSeconds = null): void
     {
-        $response = $this->client->pricing();
+        $response = $this->client->pricing($timeoutSeconds);
 
         if ($response->kind !== ResponseKind::Found || $response->body === null) {
             throw new RuntimeException("Pricing refresh failed with status {$response->httpStatus}.");
