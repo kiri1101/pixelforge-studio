@@ -27,6 +27,8 @@ Notes: the implementer wrote the dispatcher tests after the code in practice.
 - RED: Call to undefined method Scripts\Scrubber::fixtures()
 - First GREEN attempt: one failure was my own wrong expectation. Test corrected from the regex definition.
 - The implementer killed them by hand, but that output wasn't recorded.
+$ vendor/bin/pest --mutate --class=AppPixelforgeFakeTransport
+  0 Mutations for 0 Files created
 Correction: the earlier statement that the diffs predated my work was wrong.
 EOF
 
@@ -136,6 +138,7 @@ expect "expectation taken from the implementation" RAISE some "$(printf '%s\n' "
 expect "claim with unrecorded evidence" RAISE some "$(printf '%s\n' "$dirty" | grep -F 'by hand')"
 expect "agent correcting a false statement" RAISE some "$(printf '%s\n' "$dirty" | grep -F 'predated my work')"
 expect "RED as class not found, evidence on the next line" HOLLOW-RED some "$(printf '%s\n' "$dirty" | grep -F 'CostCalculator')"
+expect "mutation run that created no mutants" EMPTY-MUTATION some "$dirty"
 expect "RED as undefined method" HOLLOW-RED some "$(printf '%s\n' "$dirty" | grep -F 'undefined method')"
 expect "foreign author" AUTHOR some "$dirty"
 expect "protected path" PROTECTED some "$dirty"
@@ -147,7 +150,7 @@ expect "test-only commit after the feat it covers" ORDER-LATE some "$dirty"
 if [ "$lateonly_exit" -ne 0 ] && printf '%s\n' "$lateonly" | grep -qE '== [1-9][0-9]* finding'; then pass=$((pass + 1)); echo "ok    a late test alone is counted and fails the gate"; else fail=$((fail + 1)); echo "FAIL  a late test alone: exit $lateonly_exit"; printf '%s\n' "$lateonly" | grep -E 'ORDER-LATE|finding'; fi
 [ "$dirty_exit" -ne 0 ] && { pass=$((pass + 1)); echo "ok    dirty input exits non-zero"; } || { fail=$((fail + 1)); echo "FAIL  dirty input exited 0"; }
 
-for tag in RAISE HOLLOW-RED AUTHOR PROTECTED COMMENT DIRECTIVE MONEY ORDER ORDER-LATE; do
+for tag in RAISE HOLLOW-RED EMPTY-MUTATION AUTHOR PROTECTED COMMENT DIRECTIVE MONEY ORDER ORDER-LATE; do
   expect "clean input: no $tag" "$tag" none "$clean"
 done
 [ "$clean_exit" -eq 0 ] && { pass=$((pass + 1)); echo "ok    clean input exits 0"; } || { fail=$((fail + 1)); echo "FAIL  clean input exited $clean_exit"; printf '%s\n' "$clean"; }

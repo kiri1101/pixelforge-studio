@@ -32,6 +32,12 @@ while IFS= read -r f; do
     | while IFS= read -r line; do hit HOLLOW-RED "$(basename "$f"):${line:0:220}"; done
 done < <(report_files)
 
+section "2b. Mutation runs that tested nothing (rule 3, INC-18)"
+while IFS= read -r f; do
+  grep -n -iE "\b0 Mutations for 0 Files|Mutations:[[:space:]]+0 tested|\"mutations\":[[:space:]]*0\b" "$f" 2>/dev/null \
+    | while IFS= read -r line; do hit EMPTY-MUTATION "$(basename "$f"):${line:0:220}"; done
+done < <(report_files)
+
 section "3. Patches: authors, protected paths, comments, directives, floats"
 owner_email="$(git config user.email)"
 for p in "$patches"/*.patch; do
