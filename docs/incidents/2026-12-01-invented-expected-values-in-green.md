@@ -27,7 +27,7 @@ Mutation survivors create pressure to write *some* test that kills them. When th
   - The self-test gained a "uses a tool, covers another class" case (28 passed).
   - Ignoring `covers()` fails it (`26 passed, 2 failed`). A first attempt at that break looked "uncaught" only because a Python rewrite on Windows had changed the line endings rather than the logic; reapplied with `sed`, it's caught.
 
-## Proposed rulings (written into the spec and plan as PROPOSED, awaiting the owner)
+## Owner rulings (decided 2026-12-01: "1–6 as recommended"; now in spec §6.4, the plan's Task 10 and handoff rule 3)
 1. **`uncertain_cause` vocabulary (spec §6.4):** `timeout`, `network_error`, `http_<status>`, `exception`, `stale`.
 2. **A `202` with a missing or unknown `status`:** T6 plus `audit.anomaly` (`suspected_bug`); merge `pixelforge_id` and `rates` if present. Never fail it.
 3. **`audit.anomaly` payload:** `kind`, `http_status`, `body` (redacted per §14.3).
@@ -41,7 +41,7 @@ Mutation survivors create pressure to write *some* test that kills them. When th
 ## Action items
 | # | Action | Owner | Status |
 |---|---|---|---|
-| N1 | Rule on 1–6 | Owner | open |
-| N2 | Flip the PROPOSED blocks to rulings; add rule 6 to the handoff | Claude | open, after N1 |
-| N3 | The remedy (5) | Agent | open, after N1 |
+| N1 | Rule on 1–6 | Owner | done 2026-12-01 |
+| N2 | Flip the PROPOSED blocks to rulings; add rule 6 to the handoff | Claude | done 2026-12-01 |
+| N3 | The remedy (5) | Agent | open |
 | N4 | Gate: `covers()`-scoped ORDER-LATE, with its self-test | Claude | done 2026-12-01 |
