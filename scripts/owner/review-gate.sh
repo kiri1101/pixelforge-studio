@@ -6,6 +6,7 @@ if [ $# -lt 2 ]; then
   exit 2
 fi
 
+here="$(cd "$(dirname "$0")" && pwd)"
 patches="$1"; shift
 reports=("$@")
 count="$(mktemp)"
@@ -46,8 +47,9 @@ for p in "$patches"/*.patch; do
   grep -E '^From: ' "$p" | grep -vF "<$owner_email>" | while IFS= read -r l; do hit AUTHOR "$name: $l"; done
   grep -E '^(\+\+\+|---) [ab]/(\.agent-sandbox/|agent-sandbox\.|\.github/|\.devcontainer/|compose\.agent\.yml|docker/postgres/init-roles\.sql|docs/versions\.md|docs/incidents/|scripts/owner/|\.git/)' "$p" \
     | while IFS= read -r l; do hit PROTECTED "$name: $l"; done
-  comments="$(awk '/^\+\+\+ b\//{f=substr($2,3)} /^\+[^+]/{print f"\t"$0}' "$p" | grep -E '\.(php|ts|vue|js|sh)	' \
-    | grep -P '\t\+\s*(//|#(?!\[|!)|/\*(?!\*))')"
+  if ! comments="$(awk -f "$here/comment-lines.awk" "$p")"; then
+    hit GATE-ERROR "$name: the comment check failed to run"
+  fi
   if [ -n "$comments" ]; then
     if printf '%s\n' "${REVIEW_GATE_UPSTREAM:-}" | tr ',' '\n' | grep -qxF "$name"; then
       printf '  [info] %s: %d comment lines in upstream code named in REVIEW_GATE_UPSTREAM (not agent-authored)\n' "$name" "$(printf '%s\n' "$comments" | grep -c .)"

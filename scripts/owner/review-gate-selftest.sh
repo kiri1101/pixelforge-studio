@@ -148,6 +148,13 @@ EOF
 printf 'Nothing to report.\n' > "$work/lateonly/report.md"
 lateonly=$(cd "$work/lateonly/repo" && bash "$gate" "$work/lateonly/patches" "$work/lateonly/report.md" 2>&1); lateonly_exit=$?
 
+comment_case() {
+  mkdir -p "$work/$1/patches"
+  printf 'Nothing to report.\n' > "$work/$1/report.md"
+  { printf 'From: owner <%s>\nSubject: [PATCH] chore(x): y\n--- a/app/X.php\n+++ b/app/X.php\n@@ -0,0 +1 @@\n' "$email"; printf '%s\n' "$2"; } > "$work/$1/patches/0001.patch"
+  bash "$gate" "$work/$1/patches" "$work/$1/report.md" 2>&1
+}
+
 dirty=$(bash "$gate" "$work/dirty/patches" "$work/dirty/report.md" 2>&1); dirty_exit=$?
 clean=$(bash "$gate" "$work/clean/patches" "$work/clean" 2>&1); clean_exit=$?
 
@@ -161,6 +168,21 @@ expect "mutation run that created no mutants" EMPTY-MUTATION some "$dirty"
 expect "RED as undefined method" HOLLOW-RED some "$(printf '%s\n' "$dirty" | grep -F 'undefined method')"
 expect "foreign author" AUTHOR some "$dirty"
 expect "protected path" PROTECTED some "$dirty"
+expect "line comment alone" COMMENT some "$(comment_case c1 '+// why')"
+expect "one-line docblock prose (INC-20)" COMMENT some "$(comment_case c2 "+    /** 'timeout' or null while nothing was seen. */")"
+expect "docblock continuation prose" COMMENT some "$(comment_case c3 '+     * Explains the reason.')"
+expect "trailing comment" COMMENT some "$(comment_case c4 '+$x = 1; // explains')"
+expect "block comment" COMMENT some "$(comment_case c8 '+    /* explains */')"
+expect "hash comment" COMMENT some "$(comment_case c9 '+    # explains')"
+expect "one-line type docblock is allowed" COMMENT none "$(comment_case c5 "+    /** @var 'timeout'|'network_error'|null */")"
+expect "type docblock lines are allowed" COMMENT none "$(comment_case c6 "$(printf '%s\n' '+    /**' '+     * @return array{' '+     *     rates: array<string, int>,' '+     *     charactersPerToken: int,' '+     * }' '+     */' '+#[Attribute]')")"
+expect "a URL is not a comment" COMMENT none "$(comment_case c7 "+    \$u = 'https://x.test/a';")"
+mkdir -p "$work/brokengate"
+cp "$(dirname "$gate")"/review-gate.sh "$work/brokengate/"
+printf '{ if (\n' > "$work/brokengate/comment-lines.awk"
+broken=$(bash "$work/brokengate/review-gate.sh" "$work/clean/patches" "$work/clean/report.md" 2>/dev/null); broken_exit=$?
+expect "a check that cannot run is a finding" GATE-ERROR some "$broken"
+if [ "$broken_exit" -ne 0 ]; then pass=$((pass + 1)); echo "ok    a broken check fails the gate"; else fail=$((fail + 1)); echo "FAIL  a broken check passed the gate"; fi
 expect "explanatory comment" COMMENT some "$dirty"
 expect "check-disabling directive" DIRECTIVE some "$dirty"
 expect "float or round in app/" MONEY some "$dirty"
