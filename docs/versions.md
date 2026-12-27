@@ -38,7 +38,8 @@
 | Grype (CI scanner) | **v0.121.3** | 9 Nov 2026 | OK (17 days); v0.122.x is too new | GitHub API releases |
 | Claude Code (agent image) | **2.1.323** | 12 Nov 2026 | OK (14 days); npm `latest` 2.1.332 (24 Nov) is too new | registry.npmjs.org `time` |
 | Composer (as installed) | 2.11.3 phar, sha256 `04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec` | 24 Nov 2026 | Exception: GHSA-374h | getcomposer.org `composer.phar.sha256sum` |
-| alpine (sync helper only) | `alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf` | 8 Nov 2026 | OK (18 days) | Docker Hub API |
+| alpine (sync helper only) | `alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e` | 16 Dec 2026 | OK from 30 Dec | Docker Hub API |
+| debian (sandbox proxy only) | `debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979` | 20 Dec 2026 | OK from 3 Jan | Docker Hub API |
 | cloudflared (owner's tunnel) | 2026.11.0 (12 Nov), the newest ≥ 14 days old | 12 Nov 2026 | OK | github.com/cloudflare/cloudflared |
 | Pest, Guzzle, Tailwind, reka-ui, other transitive packages | the lock-file versions, each ≥ 14 days old unless fixing an advisory | — | checked by `composer audit` and `npm audit` in CI | lock files |
 | brianium/paratest (Pest's parallel runner) | **7.27.5**, pinned exactly in `require-dev` (owner decision OQ-B1, 27 Nov) | 29 Oct 2026 | OK. **Pinned below what Composer resolves:** 7.28.0 changes `SuiteLoader::$tests` to a list of lists, which crashes Pest 5.3.5's `--parallel` with a `TypeError`. Claude verified that 7.27.5 changes only this package and passes 115/115 with `--parallel`. Remove the pin once a Pest release supports 7.28 | packagist |

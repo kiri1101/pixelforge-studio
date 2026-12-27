@@ -9,8 +9,8 @@ How to set up and run a coding agent inside the sandbox on any project. Design: 
 | Outbound access only to allowlisted **hostnames** | Squid accepts `CONNECT` on :443 only, with a `dstdomain -n` allowlist (base + project). It denies IP literals and plain HTTP, and logs every request to stdout. | unlisted host blocked; IP literal blocked; plain HTTP blocked; every allowlisted host reachable; `SANDBOX_MUST_BLOCK` URLs blocked |
 | No privileges | `cap_drop: ALL`, `no-new-privileges`, non-root user, no `sudo` | not root; no effective capabilities |
 | No `.git` in the working copy; work returns as patches | The working copy is a named volume filled by `git archive`; the agent's Git directory lives in a separate volume; patches go to `OutDir` | (owner gate: `apply-patches.ps1`) |
-| The agent can't tamper with the checks or its tools | `/sandbox/bin` (the check, baseline and export scripts) and the allowlists are **read-only bind mounts** from the owner's repository | — |
-| The agent can't change the sandbox unnoticed | `apply-patches.ps1` refuses patches to `.agent-sandbox/`, `agent-sandbox.psd1`, `agent-sandbox.allowlist.txt`, `.github/` and the project's `ProtectedPaths` unless you pass `-AllowSandboxChanges`. It always refuses Git metadata and hooks, and rejects any patch not authored with your Git email. | — |
+| The agent can't tamper with the checks or its tools | `/sandbox/bin` (the check, baseline and export scripts) and the allowlists are **read-only bind mounts** from the owner's repository | not checked by the script |
+| The agent can't change the sandbox unnoticed | `apply-patches.ps1` refuses patches to `.agent-sandbox/`, `agent-sandbox.psd1`, `agent-sandbox.allowlist.txt`, `.github/` and the project's `ProtectedPaths` unless you pass `-AllowSandboxChanges`. It always refuses Git metadata and hooks, and rejects any patch not authored with your Git email. It applies the patches in a temporary worktree first and asks Git which files each commit changes, so moved, empty, binary and oddly named files count too. | `tests/apply-patches.tests.ps1` in the kit's repository |
 
 **Known limits:** domain fronting through a shared CDN. DNS-based exfiltration, if Docker's resolver answers external names on the internal network: `sandbox-check.sh` reports which case applies.
 
@@ -51,6 +51,7 @@ docker compose -f compose.agent.yml logs -f proxy
 ## Each batch
 1. **Agent:** `bash /sandbox/bin/export-patches.sh`
 2. **Owner:** read the patches, then run `.\.agent-sandbox\scripts\apply-patches.ps1 -Batch <batch>`, push, open the pull request.
+   The script stops if your repository has uncommitted changes to tracked files.
 3. **After the merge:** `sync-to-agent.ps1 -Force`, then `baseline.sh`.
 
 ## Adding a hostname

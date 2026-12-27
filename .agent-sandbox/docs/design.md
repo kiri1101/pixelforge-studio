@@ -1,86 +1,74 @@
-# agent-sandbox: design (short)
-
-- **Date:** 2026-11-26
-- **Status:** awaiting the owner's approval
-- **Origin:** Pixelforge incidents INC-1 to INC-5. The IP-based firewall can't follow CDN address rotation (Packagist's DNS TTL is 3 s).
+# agent-sandbox: design
 
 ## Intent
-A **reusable** sandbox kit for running coding agents (Claude Code) on any project, first Pixelforge, then Kurla. Its properties:
-- the agent can reach **only allowlisted hostnames**;
-- it **can't reach the host machine or the LAN**;
-- it holds **no secrets and no `.git`**;
-- its work returns **only as patches** the owner reads and applies.
+A reusable kit for running a coding agent such as Claude Code on a project, inside Docker, with these properties:
+- the agent can reach only allowlisted hostnames;
+- it can't reach the host machine, the local network or the internet directly;
+- it holds no secrets and no `.git` of the owner's repository;
+- its work comes back only as patches that the owner reads and applies.
 
-It replaces per-project firewalls, separate Windows users, and disk permission tricks.
+## Why a hostname proxy
+The first version of this setup was a firewall inside the agent container that allowed the IP addresses of a list of domains, in the style of Anthropic's reference dev container. It kept breaking:
+- CDNs rotate the addresses behind a name. One package registry answered with a DNS TTL of 3 seconds and an address that wasn't in the list a minute after a successful self-test.
+- Refreshing the list meant re-running the firewall while the agent was connected, and one re-run locked the agent out of its own API.
+- Sites behind the same CDN share addresses, so an IP allowlist can't reliably tell an allowed site from a forbidden one.
 
-## Approaches considered
+The policy we want is about names, so the kit enforces it by name.
+
 | Approach | Verdict |
 |---|---|
-| **A. A hostname-allowlist egress proxy (Squid) + an internal-only network for the agent** | **Chosen:** it allows by name, so no IP rotation problems; it logs every connection; the agent needs no privileges |
-| B. An iptables IP allowlist (the current design) | Rejected: INC-2, INC-4 and INC-5 (rotation, re-run fragility); co-tenant CDN addresses |
-| C. Internet open but private ranges blocked | Rejected by the owner: exfiltration and second-stage downloads stay possible |
+| A. A hostname-allowlist egress proxy (Squid) and an internal-only network for the agent | **Chosen.** It allows by name, so address rotation doesn't matter; it logs every connection; the agent needs no privileges. |
+| B. An iptables IP allowlist in the agent container | Rejected: address rotation, fragile re-runs, shared CDN addresses, and it needs the `NET_ADMIN` capability. |
+| C. Internet open, private ranges blocked | Rejected: exfiltration and second-stage downloads stay possible. |
 
 ## Architecture
 ```
  host (Windows, Docker Desktop)
- └─ compose project "<project>-agent"
-     ├─ network sbx-internal (internal: true, no route out)
-     │    ├─ agent      non-root; no added capabilities; no sudo; HTTPS_PROXY=http://proxy:3128
-     │    ├─ postgres / valkey / … (project services, internal only)
-     │    └─ proxy      (also on sbx-egress)
-     └─ network sbx-egress (normal)
-          └─ proxy      Squid: CONNECT to allowlisted hostnames on :443 only; logs every request to stdout
+ +- compose project "<project>-agent"
+     +- network sbx-internal (internal: true, no route out)
+     |    +- agent      non-root, no capabilities, no sudo, HTTPS_PROXY=http://proxy:3128
+     |    +- database, cache, ... (the project's services, internal only)
+     |    +- proxy      (also on sbx-egress)
+     +- network sbx-egress (normal)
+          +- proxy      Squid: CONNECT to allowlisted hostnames on port 443 only, every request logged to stdout
 ```
 
-- **The agent has no route to the internet, the host or the LAN.** Its only way out is `proxy:3128`.
-- **Squid:**
-  - CONNECT only, port 443 only;
-  - `dstdomain` allowlist from a mounted file;
-  - denied: plain HTTP, IP-literal destinations, everything else;
-  - caching, ICP/HTCP and cache digests off (this also removes the attack surface of several 2026 Squid advisories).
-- **Base images:** `debian:trixie` pinned by digest, with `squid` pinned to the Debian security-maintained version.
+- The agent has no default route. Its only way out is `proxy:3128`.
+- Squid allows `CONNECT` on port 443 only, to names in a base allowlist (Claude Code's hosts) plus the project's own list. It denies plain HTTP, IP-literal destinations and everything else. Caching, ICP, HTCP and SNMP are off.
+- Base image `debian:trixie` pinned by digest, with `squid` pinned to the version Debian's security team maintains.
 
-## Kit layout (repository `D:\Freelance\agent-sandbox`, vendored into each project)
+## Kit layout
 ```
-proxy/Dockerfile, proxy/squid.conf
-compose.sandbox.yml            networks + proxy service; projects `include:` it
+proxy/Dockerfile, proxy/squid.conf, proxy/base-allowlist.txt
+compose.sandbox.yml            the networks and the proxy service; a project includes it
 scripts/install.ps1            copies the kit into <project>/.agent-sandbox/ with a VERSION stamp
-scripts/sync-to-agent.ps1      generalised (project name, volume names from config)
-scripts/apply-patches.ps1      generalised; protected paths always include .agent-sandbox/
-scripts/agent/baseline.sh, export-patches.sh, sandbox-check.sh
-templates/incident.md, docs/runbook.md
+scripts/sync-to-agent.ps1      fills the agent's work volume from the committed HEAD (git archive, no .git)
+scripts/apply-patches.ps1      the owner's gate for applying the agent's patches
+scripts/agent/                 baseline.sh, export-patches.sh, sandbox-check.sh (mounted read-only in the agent)
+templates/incidents-README.md  a blameless incident template
 ```
 
-**Per-project file `<project>/agent-sandbox.json`:**
-- `project`: the compose project name;
-- `allowlist`: extra hostnames, appended to a base list of Claude Code's required domains;
-- `protected_paths`;
-- `spec_mount`: the host path mounted read-only at `/spec`;
-- `out_dir`;
-- `services`: the internal services.
+Each project provides:
+- `agent-sandbox.psd1` with `WorkVolume`, `OutDir` and `ProtectedPaths`;
+- `agent-sandbox.allowlist.txt`, its extra hostnames;
+- its own agent image (its toolchain), following the kit's conventions: non-root, `GIT_DIR` outside the work tree, the proxy variables;
+- its own `compose.agent.yml`, which includes the kit's compose file.
 
-**What each project still provides:**
-- its own **agent image** (its toolchain, for example PHP/Node or Rust), following the kit's conventions (non-root, `GIT_DIR` outside the work tree, proxy variables);
-- its own `compose.agent.yml`, which `include:`s the kit.
+## Verification: `sandbox-check.sh`
+Run it on every start and keep its output. It fails if:
+- the agent runs as root or holds effective capabilities;
+- the agent has a default route (this is what keeps it off the local network and the internet);
+- a direct HTTPS connection works, to the internet or to an allowlisted host;
+- `host.docker.internal` is reachable;
+- the proxy lets through an unlisted host, an IP literal, plain HTTP, or any URL in `SANDBOX_MUST_BLOCK`;
+- any allowlisted host is unreachable through the proxy.
 
-## Verification: `sandbox-check.sh`, run on every start and recorded
-It **must fail** if any of these succeeds:
-- a direct connection to the internet;
-- a connection to `host.docker.internal`;
-- a connection to a LAN address (the default gateway range);
-- a request through the proxy to a host that isn't allowlisted;
-- CONNECT to an IP literal;
-- plain HTTP through the proxy.
+It also reports whether external names resolve from the agent, since that decides whether DNS exfiltration is possible.
 
-It **must succeed** for every allowlisted host through the proxy.
+Each tool the project uses (Claude Code, a package manager, Git, curl) should be tried once through the proxy and the result recorded.
 
-**Tested per tool:** Claude Code, Composer, npm, Git, curl (and Cargo for Kurla).
-
-## Non-goals and known limits
-- **Not covered:** domain fronting through a shared CDN, and DNS-based exfiltration (the agent resolves names through Docker's DNS, which reaches the host's resolver).
-- **Not a VM:** the boundary is Docker Desktop's Linux VM plus namespaces.
-
-## Rollout
-1. Build the kit; prove it in Pixelforge (replacing `.devcontainer/init-firewall.sh`, the `NET_ADMIN` capability and the `sudo` rule).
-2. Update the Pixelforge runbook and the INC-5 record.
-3. **Kurla:** apply the kit. Then list each existing Kurla safeguard (the Windows user `kurla-agent`, the D:\ deny ACLs, the agent GitHub account and fork, tokens) and say whether the kit replaces it. **The owner decides each item.**
+## Known limits
+- Domain fronting through a shared CDN is not covered.
+- DNS-based exfiltration is possible if Docker's resolver answers external names on the internal network. `sandbox-check.sh` tells you which case applies.
+- This is not a VM. The boundary is Docker Desktop's Linux VM plus namespaces.
+- The owner's machine still runs Docker, so anything with access to Docker can read the agent's volumes.
